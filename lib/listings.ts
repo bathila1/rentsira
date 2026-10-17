@@ -1,0 +1,303 @@
+import "server-only";
+import { cache } from "react";
+import { createPublicClient } from "@/utils/supabase/public";
+import {
+  type Category,
+  type District,
+  categoryForType,
+  cityPath,
+  DISTRICTS,
+  getDistrict,
+  listingSlug,
+  slugify,
+} from "@/lib/catalog";
+
+/**
+ * Read-only access to public listings.
+ *
+ * Pages never see raw table rows: everything goes through toListing(), so the
+ * v2 schema migration only has to change this file. Uses the cookie-free
+ * client, so these pages stay statically cacheable.
+ */
+
+/** Columns public pages may read. Never select("*") on a public page. */
+const COLUMNS =
+  "id, created_at, type, make, model, year, seller_id, image_urls, fuel_type, with_driver, daily_rate, weekly_rate, monthly_rate, latitude, longitude, district, bumped_until, description, seat_count, manual_seller_name, manual_seller_phone";
+
+type Row = {
+  id: string;
+  created_at: string;
+  type: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  seller_id: string | null;
+  image_urls: string[] | null;
+  fuel_type: string | null;
+  with_driver: boolean | null;
+  daily_rate: number | null;
+  weekly_rate: number | null;
+  monthly_rate: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  district: string | null;
+  bumped_until: string | null;
+  description: string | null;
+  seat_count: number | null;
+  manual_seller_name: string | null;
+  manual_seller_phone: string | null;
+};
+
+export type Listing = {
+  id: string;
+  url: string;
+  title: string;
+  make: string;
+  model: string;
+  year: number | null;
+  type: string;
+  category: Category;
+  district: District | null;
+  districtName: string;
+  dailyRate: number | null;
+  weeklyRate: number | null;
+  monthlyRate: number | null;
+  fuel: string | null;
+  seats: number | null;
+  withDriver: boolean;
+  images: string[];
+  boosted: boolean;
+  description: string;
+  lat: number | null;
+  lng: number | null;
+  sellerId: string | null;
+  manualSellerName: string | null;
+  manualSellerPhone: string | null;
+  createdAt: string;
+};
+
+function toListing(r: Row): Listing {
+  const make = (r.make ?? "").trim();
+  const model = (r.model ?? "").trim();
+  const category = categoryForType(r.type);
+  const district = r.district ? getDistrict(slugify(r.district)) : null;
+  // Listing URLs are always three segments. A row with an unknown district gets
+  // "sri-lanka" in that slot; the city route redirects that bare path up to the
+  // category portal.
+  const base = district ? cityPath(category, district) : `/${category.slug}/sri-lanka`;
+
+  return {
+    id: r.id,
+    url: `${base}/${listingSlug({ make, model, year: r.year, id: r.id })}`,
+    title: [make, model, r.year].filter(Boolean).join(" ") || "Vehicle",
+    make,
+    model,
+    year: r.year,
+    type: r.type ?? "Vehicle",
+    category,
+    district,
+    districtName: district?.name ?? r.district ?? "Sri Lanka",
+    dailyRate: positive(r.daily_rate),
+    weeklyRate: positive(r.weekly_rate),
+    monthlyRate: positive(r.monthly_rate),
+    fuel: r.fuel_type,
+    seats: r.seat_count,
+    withDriver: !!r.with_driver,
+    images: (r.image_urls ?? []).filter(isSafeImageUrl),
+    boosted: !!r.bumped_until && new Date(r.bumped_until) > new Date(),
+    description: (r.description ?? "").trim(),
+    lat: r.latitude,
+    lng: r.longitude,
+    sellerId: r.seller_id,
+    manualSellerName: r.manual_seller_name,
+    manualSellerPhone: r.manual_seller_phone,
+    createdAt: r.created_at,
+  };
+}
+
+const positive = (n: number | null) => (typeof n === "number" && n > 0 ? n : null);
+
+/** Only our own storage bucket; a hand-edited row cannot point images elsewhere. */
+function isSafeImageUrl(url: unknown): url is string {
+  return (
+    typeof url === "string" &&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//.test(url)
+  );
+}
+
+/** Escapes % _ and \ so user text is matched literally by ilike. */
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
+export type ListingQuery = {
+  category?: Category | null;
+  district?: District | null;
+  /** Free text; reduced to letters, digits and spaces before use. */
+  q?: string;
+  withDriver?: boolean;
+  maxDailyRate?: number;
+  limit?: number;
+  offset?: number;
+};
+
+export async function findListings(
+  query: ListingQuery,
+): Promise<{ items: Listing[]; total: number }> {
+  const supabase = createPublicClient();
+  const limit = Math.min(Math.max(query.limit ?? 24, 1), 60);
+  const offset = Math.max(query.offset ?? 0, 0);
+
+  let req = supabase.from("uploaded_rent_vehicles").select(COLUMNS, { count: "exact" });
+
+  if (query.category && query.category.types.length) {
+    req = req.in("type", [...query.category.types]);
+  }
+  if (query.district) {
+    req = req.ilike("district", escapeLike(query.district.name));
+  }
+  if (query.withDriver) req = req.eq("with_driver", true);
+  if (query.maxDailyRate && query.maxDailyRate > 0) {
+    req = req.lte("daily_rate", Math.floor(query.maxDailyRate));
+  }
+
+  // PostgREST's or() takes a filter *string*, so the text is cut down to
+  // characters that cannot change the filter's structure before it goes in.
+  const q = (query.q ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().slice(0, 40);
+  if (q) {
+    const words = q.split(/\s+/).slice(0, 3);
+    req = req.or(
+      words.flatMap((w) => [`make.ilike.%${w}%`, `model.ilike.%${w}%`, `type.ilike.%${w}%`]).join(","),
+    );
+  }
+
+  const { data, count, error } = await req
+    .order("bumped_until", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (error) {
+    console.error("findListings failed:", error.message);
+    return { items: [], total: 0 };
+  }
+  return { items: ((data ?? []) as Row[]).map(toListing), total: count ?? 0 };
+}
+
+/** One listing by id; cached per request so metadata and page share the query. */
+export const getListing = cache(async (id: string): Promise<Listing | null> => {
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("uploaded_rent_vehicles")
+    .select(COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return toListing(data as Row);
+});
+
+export type OwnerContact = {
+  name: string;
+  phone: string | null;
+  whatsapp: string | null;
+  verified: boolean;
+};
+
+export const getOwnerContact = cache(async (l: Listing): Promise<OwnerContact> => {
+  if (!l.sellerId) {
+    return {
+      name: l.manualSellerName || "Owner",
+      phone: l.manualSellerPhone,
+      whatsapp: l.manualSellerPhone,
+      verified: false,
+    };
+  }
+  const supabase = createPublicClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("full_name, phone, phoneWhatsapp, phone_verified")
+    .eq("id", l.sellerId)
+    .maybeSingle();
+  return {
+    name: data?.full_name || "Owner",
+    phone: data?.phone || null,
+    whatsapp: data?.phoneWhatsapp || data?.phone || null,
+    verified: !!data?.phone_verified,
+  };
+});
+
+export type Inventory = {
+  /** Listing count per category slug, per district slug. */
+  counts: Map<string, Map<string, number>>;
+  /** Lowest daily rate per category slug, per district slug ("" = all). */
+  minRate: Map<string, Map<string, number>>;
+  total: number;
+};
+
+/**
+ * A narrow scan of every listing (type, district, rate), used to decide which
+ * category × city pages exist, for price lines and for the sitemap. Small
+ * enough to load whole; cached per request.
+ */
+export const getInventory = cache(async (): Promise<Inventory> => {
+  const supabase = createPublicClient();
+  const { data } = await supabase
+    .from("uploaded_rent_vehicles")
+    .select("type, district, daily_rate")
+    .limit(10000);
+
+  const counts = new Map<string, Map<string, number>>();
+  const minRate = new Map<string, Map<string, number>>();
+
+  const bump = (cat: string, dist: string, rate: number | null) => {
+    const c = counts.get(cat) ?? new Map<string, number>();
+    c.set(dist, (c.get(dist) ?? 0) + 1);
+    counts.set(cat, c);
+    if (rate) {
+      const m = minRate.get(cat) ?? new Map<string, number>();
+      m.set(dist, Math.min(m.get(dist) ?? Infinity, rate));
+      minRate.set(cat, m);
+    }
+  };
+
+  for (const row of (data ?? []) as Pick<Row, "type" | "district" | "daily_rate">[]) {
+    const cat = categoryForType(row.type).slug;
+    const dist = row.district ? slugify(row.district) : "";
+    const rate = positive(row.daily_rate);
+    for (const c of new Set([cat, "vehicle-rent"])) {
+      bump(c, "", rate);
+      if (dist) bump(c, dist, rate);
+    }
+  }
+
+  return { counts, minRate, total: data?.length ?? 0 };
+});
+
+export function countFor(inv: Inventory, category: Category, district?: District | null) {
+  return inv.counts.get(category.slug)?.get(district?.slug ?? "") ?? 0;
+}
+
+export function minRateFor(inv: Inventory, category: Category, district?: District | null) {
+  return inv.minRate.get(category.slug)?.get(district?.slug ?? "") ?? null;
+}
+
+/** Districts that have at least one listing in this category, busiest first. */
+export function districtsWithListings(inv: Inventory, category: Category): District[] {
+  const c = inv.counts.get(category.slug);
+  if (!c) return [];
+  return DISTRICTS.filter((d) => (c.get(d.slug) ?? 0) > 0).sort(
+    (a, b) => (c.get(b.slug) ?? 0) - (c.get(a.slug) ?? 0),
+  );
+}
+
+export function formatRs(n: number | null | undefined): string {
+  return typeof n === "number" ? `Rs ${n.toLocaleString("en-LK")}` : "Ask owner";
+}
+
+/** Sri Lankan numbers to the 94XXXXXXXXX form wa.me expects. */
+export function toWhatsAppNumber(phone: string | null): string | null {
+  if (!phone) return null;
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("94")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits.length === 9 ? `94${digits}` : null;
+}

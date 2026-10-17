@@ -86,6 +86,35 @@ const nextConfig: NextConfig = {
     ],
   },
 
+  /**
+   * v1 landing pages → v2. 308s, so the rankings the old /rent pages earned
+   * pass to their replacements.
+   */
+  async redirects() {
+    const typeToCategory: Record<string, string> = {
+      car: "car-rent",
+      van: "van-rent",
+      "wedding-hire": "wedding-car-rent",
+      bus: "bus-rent",
+      bike: "bike-rent",
+      "3wheel": "tuk-tuk-rent",
+      lorry: "lorry-rent",
+      truck: "lorry-rent",
+      trailer: "vehicle-rent",
+      other: "vehicle-rent",
+    };
+    return [
+      ...Object.entries(typeToCategory).map(([type, category]) => ({
+        source: `/rent/:district/${type}`,
+        destination: `/${category}/:district`,
+        permanent: true,
+      })),
+      { source: "/rent/:district/:type", destination: "/vehicle-rent/:district", permanent: true },
+      { source: "/rent/:district", destination: "/vehicle-rent/:district", permanent: true },
+      { source: "/rent", destination: "/vehicle-rent", permanent: true },
+    ];
+  },
+
   async headers() {
     return [
       {

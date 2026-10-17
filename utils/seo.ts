@@ -83,7 +83,7 @@ export function websiteJsonLd(): JsonLd {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: absoluteUrl("/explore?make={search_term_string}"),
+        urlTemplate: absoluteUrl("/search?q={search_term_string}"),
       },
       "query-input": "required name=search_term_string",
     },
@@ -167,18 +167,63 @@ export function vehicleJsonLd(vehicle: {
   };
 }
 
-/** Search-results style listing, used on the city/type landing pages. */
-export function itemListJsonLd(
-  items: { id: string; make: string; model: string; year: number }[],
-): JsonLd {
+/** v2 listing pages: same Product + Offer shape, at the listing's own URL. */
+export function listingJsonLd(l: {
+  url: string;
+  title: string;
+  make: string;
+  districtName: string;
+  dailyRate: number | null;
+  description: string;
+  images: string[];
+  fuel: string | null;
+  seats: number | null;
+  category: { noun: string };
+}): JsonLd {
+  const url = absoluteUrl(l.url);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: `${l.title} for Rent in ${l.districtName}`,
+    description:
+      l.description ||
+      `Rent a ${l.title} in ${l.districtName}, Sri Lanka${l.dailyRate ? ` from Rs. ${l.dailyRate.toLocaleString()} per day` : ""}.`,
+    image: l.images.length ? l.images : undefined,
+    brand: l.make ? { "@type": "Brand", name: l.make } : undefined,
+    category: `${l.category.noun} rental`,
+    url,
+    additionalProperty: [
+      l.fuel && { "@type": "PropertyValue", name: "Fuel type", value: l.fuel },
+      l.seats && { "@type": "PropertyValue", name: "Seats", value: String(l.seats) },
+    ].filter(Boolean),
+    offers: l.dailyRate
+      ? {
+          "@type": "Offer",
+          price: l.dailyRate,
+          priceCurrency: "LKR",
+          availability: "https://schema.org/InStock",
+          url,
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: l.dailyRate,
+            priceCurrency: "LKR",
+            unitCode: "DAY",
+          },
+        }
+      : undefined,
+  };
+}
+
+/** Search-results style listing, used on portal and city pages. */
+export function itemListJsonLd(items: { url: string; title: string }[]): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     itemListElement: items.map((v, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      url: absoluteUrl(`/explore/${v.id}`),
-      name: `${v.make} ${v.model} ${v.year}`,
+      url: absoluteUrl(v.url),
+      name: v.title,
     })),
   };
 }

@@ -1,7 +1,7 @@
 const settingsData = {
   WebDomain: "renta.lk",
-  WebName: "SIRAA",
-  WebTitle: "SIRAA",
+  WebName: "renta.lk",
+  WebTitle: "renta.lk",
   FooterText: "Developed with ❤️ by Bathila Sanvidu",
   FooterTextLink: "https://bathila.netlify.app/",
   FrontPageMainSmallText:

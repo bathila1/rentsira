@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { supabase } from "@/utils/supabase";
 import { SriLankanDistricts, dynamicData, settingsData } from "@/settings";
-import BackButton from "@/app/(user)/explore/[id]/components/BackBtn";
+import BackButton from "@/app/(legacy)/(user)/explore/[id]/components/BackBtn";
 import { sanitizeText } from "@/utils/sanitize";
 import Link from "next/link";
 

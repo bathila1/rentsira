@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { settingsData } from "@/settings";
-import BackButton from "@/app/(user)/explore/[id]/components/BackBtn";
+import BackButton from "@/app/(legacy)/(user)/explore/[id]/components/BackBtn";
 
 export const metadata: Metadata = {
   title: "Get Started",

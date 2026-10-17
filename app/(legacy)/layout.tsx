@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "./globals.css";
+import "../globals.css";
 import JsonLd from "@/components/JsonLd";
 import { SITE_URL, organizationJsonLd, websiteJsonLd } from "@/utils/seo";
 
