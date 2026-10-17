@@ -39,7 +39,7 @@ export default function ListingCard({
         {l.boosted && (
           <span className="glass absolute top-3 left-3 inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-ink">
             <Icon name="sparkle" size={13} stroke={2} className="text-accent" />
-            Featured
+            {l.featured ? "Featured" : "Boosted"}
           </span>
         )}
         {l.images.length > 1 && (

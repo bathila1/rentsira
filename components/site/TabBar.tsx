@@ -11,7 +11,7 @@ const TABS = [
   { href: "/", label: "Home", icon: "home", match: (p: string) => p === "/" },
   { href: "/search", label: "Search", icon: "search", match: (p: string) => p.startsWith("/search") },
   { href: "/wedding-car-rent", label: "Wedding", icon: "wedding", match: (p: string) => p.startsWith("/wedding-car-rent") },
-  { href: "/seller/dashboard", label: "Account", icon: "user", match: () => false },
+  { href: "/dashboard", label: "Account", icon: "user", match: (p: string) => p.startsWith("/dashboard") },
 ];
 
 export default function TabBar() {

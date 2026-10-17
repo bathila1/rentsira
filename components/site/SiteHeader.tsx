@@ -45,7 +45,7 @@ export default function SiteHeader() {
           <Link href="/search" aria-label="Search" className="icon-btn">
             <Icon name="search" size={18} stroke={2} />
           </Link>
-          <Link href="/seller/dashboard" aria-label="Your account" className="icon-btn">
+          <Link href="/dashboard" aria-label="Your account" className="icon-btn">
             <Icon name="user" size={18} stroke={2} />
           </Link>
           <Link href="/get-started" className="btn btn-primary btn-sm hidden md:inline-flex">

@@ -1,0 +1,88 @@
+import Link from "next/link";
+import Icon from "@/components/site/Icon";
+import { requireUser } from "@/lib/server/auth";
+import { createUserClient } from "@/lib/server/supabase";
+import { getOwnerListings, isLive } from "@/lib/server/owner";
+import ListingRow from "./ListingRow";
+
+export default async function DashboardHome() {
+  const { user } = await requireUser();
+  const supabase = await createUserClient();
+  const [listings, { data: enquiries, count: newCount }] = await Promise.all([
+    getOwnerListings(user.id),
+    supabase
+      .from("enquiries")
+      .select("id, ref_code, renter_name, payload, status, created_at", { count: "exact" })
+      .eq("owner_id", user.id)
+      .eq("status", "new")
+      .order("created_at", { ascending: false })
+      .limit(3),
+  ]);
+
+  const live = listings.filter((l) => l.status === "active").length;
+  const boosted = listings.filter((l) => isLive(l.bumpedUntil) || isLive(l.featuredUntil)).length;
+
+  return (
+    <div className="flex flex-col gap-10">
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="Live listings" value={live} />
+        <Stat label="New requests" value={newCount ?? 0} accent={(newCount ?? 0) > 0} />
+        <Stat label="Boosted now" value={boosted} />
+      </div>
+
+      {(enquiries?.length ?? 0) > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="title-2">New requests</h2>
+            <Link href="/dashboard/enquiries" className="text-[15px] font-medium text-accent-ink hover:underline">See all</Link>
+          </div>
+          <div className="card divide-y divide-line">
+            {enquiries!.map((e) => {
+              const p = e.payload as { pickup_date?: string; vehicle?: string };
+              return (
+                <Link key={e.id} href="/dashboard/enquiries" className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-surface-2">
+                  <span className="flex flex-col">
+                    <span className="text-[16px] font-semibold">{e.renter_name}</span>
+                    <span className="text-[13px] text-ink-2">{p.vehicle ?? "General request"} · from {p.pickup_date}</span>
+                  </span>
+                  <Icon name="chevronRight" size={16} stroke={2.2} className="text-ink-2" />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="title-2">Your listings</h2>
+          <Link href="/dashboard/listings/new" className="btn btn-primary btn-sm">
+            <Icon name="plus" size={16} stroke={2.4} /> Add vehicle
+          </Link>
+        </div>
+        {listings.length === 0 ? (
+          <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink"><Icon name="car" size={28} /></span>
+            <h3 className="text-[18px] font-semibold">List your first vehicle</h3>
+            <p className="max-w-sm text-[15px] text-ink-2">It takes about three minutes. Renters in your district will be able to call you straight away.</p>
+            <Link href="/dashboard/listings/new" className="btn btn-primary mt-2">Add a vehicle</Link>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {listings.slice(0, 5).map((l) => <ListingRow key={l.id} listing={l} />)}
+            {listings.length > 5 && <Link href="/dashboard/listings" className="btn btn-quiet self-center">All {listings.length} listings</Link>}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
+  return (
+    <div className="card flex flex-col gap-1 p-4 sm:p-5">
+      <span className={`text-[28px] font-bold tracking-[-0.03em] tabular-nums sm:text-[34px] ${accent ? "text-accent-ink" : ""}`}>{value}</span>
+      <span className="text-[13px] text-ink-2">{label}</span>
+    </div>
+  );
+}

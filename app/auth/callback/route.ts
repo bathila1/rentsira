@@ -10,7 +10,7 @@ import { SITE_URL } from "@/utils/seo";
  * "https://evil.com" — from being handed to us in the `next` parameter.
  */
 function safeNext(value: string | null): string {
-  const fallback = "/seller/dashboard";
+  const fallback = "/dashboard";
   if (!value) return fallback;
   if (!value.startsWith("/")) return fallback;
   if (value.startsWith("//")) return fallback;

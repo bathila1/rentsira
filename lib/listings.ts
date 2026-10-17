@@ -22,7 +22,10 @@ import {
 
 /** Columns public pages may read. Never select("*") on a public page. */
 const COLUMNS =
-  "id, created_at, type, make, model, year, seller_id, image_urls, fuel_type, with_driver, daily_rate, weekly_rate, monthly_rate, latitude, longitude, district, bumped_until, description, seat_count, manual_seller_name, manual_seller_phone";
+  "id, created_at, type, make, model, year, seller_id, image_urls, fuel_type, with_driver, daily_rate, weekly_rate, monthly_rate, latitude, longitude, district, bumped_until, featured_until, boost_rank, description, seat_count, manual_seller_name, manual_seller_phone";
+
+/** Active listings only, with boost_rank (2 featured, 1 bumped, 0 regular). */
+const VIEW = "listings_public";
 
 type Row = {
   id: string;
@@ -42,6 +45,8 @@ type Row = {
   longitude: number | null;
   district: string | null;
   bumped_until: string | null;
+  featured_until: string | null;
+  boost_rank: number | null;
   description: string | null;
   seat_count: number | null;
   manual_seller_name: string | null;
@@ -66,7 +71,9 @@ export type Listing = {
   seats: number | null;
   withDriver: boolean;
   images: string[];
+  /** Bumped or featured right now. */
   boosted: boolean;
+  featured: boolean;
   description: string;
   lat: number | null;
   lng: number | null;
@@ -104,7 +111,8 @@ function toListing(r: Row): Listing {
     seats: r.seat_count,
     withDriver: !!r.with_driver,
     images: (r.image_urls ?? []).filter(isSafeImageUrl),
-    boosted: !!r.bumped_until && new Date(r.bumped_until) > new Date(),
+    boosted: (r.boost_rank ?? 0) > 0,
+    featured: (r.boost_rank ?? 0) === 2,
     description: (r.description ?? "").trim(),
     lat: r.latitude,
     lng: r.longitude,
@@ -148,7 +156,7 @@ export async function findListings(
   const limit = Math.min(Math.max(query.limit ?? 24, 1), 60);
   const offset = Math.max(query.offset ?? 0, 0);
 
-  let req = supabase.from("uploaded_rent_vehicles").select(COLUMNS, { count: "exact" });
+  let req = supabase.from(VIEW).select(COLUMNS, { count: "exact" });
 
   if (query.category && query.category.types.length) {
     req = req.in("type", [...query.category.types]);
@@ -172,7 +180,7 @@ export async function findListings(
   }
 
   const { data, count, error } = await req
-    .order("bumped_until", { ascending: false, nullsFirst: false })
+    .order("boost_rank", { ascending: false })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -187,7 +195,7 @@ export async function findListings(
 export const getListing = cache(async (id: string): Promise<Listing | null> => {
   const supabase = createPublicClient();
   const { data, error } = await supabase
-    .from("uploaded_rent_vehicles")
+    .from(VIEW)
     .select(COLUMNS)
     .eq("id", id)
     .maybeSingle();
@@ -241,7 +249,7 @@ export type Inventory = {
 export const getInventory = cache(async (): Promise<Inventory> => {
   const supabase = createPublicClient();
   const { data } = await supabase
-    .from("uploaded_rent_vehicles")
+    .from(VIEW)
     .select("type, district, daily_rate")
     .limit(10000);
 

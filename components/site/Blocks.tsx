@@ -71,7 +71,7 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
         <p className="text-[15px] leading-relaxed text-ink-2">{body}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <Link href="/book" className="btn btn-primary">Request a vehicle</Link>
+        <Link href="/request" className="btn btn-primary">Request a vehicle</Link>
         <Link href="/get-started" className="btn btn-quiet">List yours free</Link>
       </div>
     </div>

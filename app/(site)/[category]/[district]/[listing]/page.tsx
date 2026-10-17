@@ -108,7 +108,7 @@ export default async function ListingRoute({ params }: Params) {
                 </span>
                 {l.boosted && (
                   <span className="chip h-7 bg-accent-soft px-3 text-[12px] text-accent-ink ring-0">
-                    <Icon name="sparkle" size={12} stroke={2.2} /> Featured
+                    <Icon name="sparkle" size={12} stroke={2.2} /> {l.featured ? "Featured" : "Boosted"}
                   </span>
                 )}
               </div>
@@ -152,11 +152,16 @@ export default async function ListingRoute({ params }: Params) {
                       <WhatsAppIcon size={18} /> WhatsApp
                     </a>
                   ) : (
-                    <Link href="/book" className="btn btn-quiet">Request</Link>
+                    <Link href={`/request?listing=${l.id}`} className="btn btn-quiet">Request</Link>
                   )}
                 </div>
               ) : (
-                <Link href="/book" className="btn btn-primary">Request this vehicle</Link>
+                <Link href={`/request?listing=${l.id}`} className="btn btn-primary">Request this vehicle</Link>
+              )}
+              {owner.phone && (
+                <Link href={`/request?listing=${l.id}`} className="btn btn-quiet w-full">
+                  <Icon name="calendar" size={18} stroke={2} /> Send a booking request
+                </Link>
               )}
               <p className="text-[12px] leading-relaxed text-ink-2">
                 You deal with the owner directly. Never pay before seeing the vehicle.
@@ -267,7 +272,7 @@ export default async function ListingRoute({ params }: Params) {
               )}
             </>
           ) : (
-            <Link href="/book" className="btn btn-primary">Request</Link>
+            <Link href={`/request?listing=${l.id}`} className="btn btn-primary">Request</Link>
           )}
         </div>
       </div>

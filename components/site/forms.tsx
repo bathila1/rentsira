@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export function Field({
+  label,
+  error,
+  hint,
+  children,
+  className = "",
+}: {
+  label: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`flex flex-col gap-1.5 ${className}`}>
+      <span className="text-[13px] font-medium text-ink-2">{label}</span>
+      {children}
+      {error ? (
+        <span role="alert" className="text-[13px] font-medium text-accent-ink">{error}</span>
+      ) : hint ? (
+        <span className="text-[12px] text-ink-2">{hint}</span>
+      ) : null}
+    </label>
+  );
+}
+
+export function Alert({ tone = "error", children }: { tone?: "error" | "success" | "info"; children: React.ReactNode }) {
+  const styles = {
+    error: "bg-accent-soft text-accent-ink",
+    success: "bg-[#e9f8ef] text-[#146c38] dark:bg-[#0f2a1b] dark:text-[#6fdc9c]",
+    info: "bg-sunken text-ink",
+  }[tone];
+  return (
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-2xl px-4 py-3 text-[14px] font-medium ${styles}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Segmented control (two to four options). */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-2xl bg-sunken p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`h-10 rounded-xl px-3 text-[15px] font-medium transition ${
+            value === o.value ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Six boxes, auto-advance, paste-aware. */
+export function OtpInput({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const digits = value.padEnd(6, " ").slice(0, 6).split("");
+
+  const set = (i: number, d: string) => {
+    const next = digits.map((x, j) => (j === i ? d : x)).join("").replace(/\s+$/, "");
+    onChange(next.replace(/\s/g, ""));
+  };
+
+  return (
+    <div className="flex gap-2" onPaste={(e) => {
+      const p = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+      if (p) { e.preventDefault(); onChange(p); refs.current[Math.min(p.length, 5)]?.focus(); }
+    }}>
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => { refs.current[i] = el; }}
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          aria-label={`Digit ${i + 1}`}
+          maxLength={1}
+          disabled={disabled}
+          value={d.trim()}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, "").slice(-1);
+            set(i, v || " ");
+            if (v && i < 5) refs.current[i + 1]?.focus();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !d.trim() && i > 0) refs.current[i - 1]?.focus();
+          }}
+          className="h-14 w-full min-w-0 rounded-2xl bg-sunken text-center text-[22px] font-semibold text-ink outline-none ring-1 ring-transparent transition focus:bg-surface focus:ring-accent disabled:opacity-50"
+        />
+      ))}
+    </div>
+  );
+}
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+    };
+  }
+}
+
+/** Cloudflare Turnstile. Renders nothing until NEXT_PUBLIC_TURNSTILE_SITE_KEY is set. */
+export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const box = useRef<HTMLDivElement>(null);
+  const cb = useRef(onToken);
+  useEffect(() => {
+    cb.current = onToken;
+  }, [onToken]);
+
+  useEffect(() => {
+    if (!siteKey || !box.current) return;
+    const el = box.current;
+    const render = () => {
+      if (!window.turnstile || el.childElementCount) return;
+      window.turnstile.render(el, { sitekey: siteKey, callback: (t: string) => cb.current(t), theme: "auto" });
+    };
+    if (window.turnstile) return render();
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.onload = render;
+    document.head.appendChild(s);
+  }, [siteKey]);
+
+  if (!siteKey) return null;
+  return <div ref={box} className="min-h-[65px]" />;
+}
+
+/**
+ * Resizes a photo in the browser before upload: longest side 1600px, JPEG.
+ * Redrawing through a canvas also drops EXIF data — including the GPS
+ * location phones embed in photos.
+ */
+export async function compressImage(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read that image"))), "image/jpeg", 0.85),
+  );
+}
+
+export function useCountdown() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return [left, setLeft] as const;
+}
+
+export function Spinner() {
+  return <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+}

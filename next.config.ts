@@ -9,9 +9,13 @@ import type { NextConfig } from "next";
  * caching work elsewhere in this app. Restricting the *hosts* scripts may load
  * from still blocks the main injection routes, so this is the useful trade.
  */
+const isDev = process.env.NODE_ENV !== "production";
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  // 'unsafe-eval' is only needed by the dev server's hot reload, never in
+  // production. Turnstile (bot check) loads from challenges.cloudflare.com.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
   // fonts.googleapis.com serves the Syne + DM Sans stylesheet, and the font
   // files themselves come from fonts.gstatic.com. Both must be allowed or the
   // brand typography silently falls back to the system sans-serif.
@@ -23,10 +27,11 @@ const csp = [
   // Supabase REST + realtime.
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   // The vehicle detail page embeds a Google Maps preview.
-  "frame-src https://maps.google.com https://www.google.com",
+  "frame-src https://maps.google.com https://www.google.com https://challenges.cloudflare.com",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  // PayHere's hosted checkout receives the payment form POST.
+  "form-action 'self' https://www.payhere.lk https://sandbox.payhere.lk",
   "frame-ancestors 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
@@ -54,6 +59,14 @@ const nextConfig: NextConfig = {
   // Do not advertise the framework version to attackers.
   poweredByHeader: false,
   compress: true,
+
+  experimental: {
+    serverActions: {
+      // Photos are resized in the browser before upload, one per request,
+      // so 5 MB is generous. Vercel caps request bodies at 4.5 MB anyway.
+      bodySizeLimit: "5mb",
+    },
+  },
 
   images: {
     // Uploaded SVGs could otherwise carry scripts; the per-image CSP below is
@@ -112,6 +125,14 @@ const nextConfig: NextConfig = {
       { source: "/rent/:district/:type", destination: "/vehicle-rent/:district", permanent: true },
       { source: "/rent/:district", destination: "/vehicle-rent/:district", permanent: true },
       { source: "/rent", destination: "/vehicle-rent", permanent: true },
+      // v1 seller area and booking form → v2.
+      { source: "/seller/dashboard", destination: "/dashboard", permanent: true },
+      { source: "/seller/vehicles/upload", destination: "/dashboard/listings/new", permanent: true },
+      { source: "/seller/vehicles/edit/images/:id", destination: "/dashboard/listings/:id", permanent: true },
+      { source: "/seller/vehicles/edit/:id", destination: "/dashboard/listings/:id", permanent: true },
+      { source: "/seller/profile/edit", destination: "/dashboard/profile", permanent: true },
+      { source: "/seller/:path*", destination: "/dashboard", permanent: true },
+      { source: "/book", destination: "/request", permanent: true },
     ];
   },
 

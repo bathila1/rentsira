@@ -1,0 +1,20 @@
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import "../(site)/site.css";
+
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const metadata: Metadata = {
+  title: "Admin — renta.lk",
+  robots: { index: false, follow: false, nocache: true },
+};
+
+/** Separate root layout for the admin console: no public header, footer or tab bar. */
+export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={geist.variable}>
+      <body className="min-h-dvh">{children}</body>
+    </html>
+  );
+}
