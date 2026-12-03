@@ -1,4 +1,4 @@
-import type { Category, District } from "@/lib/catalog";
+import type { Category, District, Section } from "@/lib/catalog";
 import { formatRs } from "@/lib/listings";
 
 /**
@@ -26,6 +26,9 @@ export function pageDescription(c: Category, d: District | null, count: number, 
 
 export function pageIntro(c: Category, d: District | null) {
   const place = d ? d.name : "anywhere in Sri Lanka";
+  if (c.kind === "item") {
+    return `Find ${c.plural.toLowerCase()} for rent ${d ? `in ${d.name}` : "across Sri Lanka"} from local owners. Compare daily prices, see who delivers, then call or WhatsApp the owner directly.`;
+  }
   if (c.slug === "wedding-car-rent") {
     return `Find a decorated wedding car in ${place}. Compare luxury and classic cars, check package prices, then call or WhatsApp the owner to confirm your date.`;
   }
@@ -35,6 +38,29 @@ export function pageIntro(c: Category, d: District | null) {
 export function buildFaqs(c: Category, d: District | null, minRate: number | null) {
   const noun = c.noun.toLowerCase();
   const place = d ? d.name : "Sri Lanka";
+
+  if (c.kind === "item") {
+    return [
+      {
+        q: `How much does it cost to rent a ${noun} in ${place}?`,
+        a: minRate
+          ? `${c.plural} in ${place} start from around ${formatRs(minRate)} per day on renta.lk. Prices depend on the size, brand and how long you need it — ask owners about weekend and event rates.`
+          : `Prices depend on the size, brand and how long you need it. Many owners offer a cheaper rate for weekends, events or longer rentals.`,
+      },
+      {
+        q: `Can the ${noun} be delivered?`,
+        a: `Many owners in ${place} deliver and collect for a small fee. Each ad says whether delivery is available — confirm the charge and timing when you call.`,
+      },
+      {
+        q: "Do I need to pay a deposit?",
+        a: "Most owners ask for a refundable deposit or your NIC at pickup, returned when the item comes back in good condition. Agree it with the owner before you collect.",
+      },
+      {
+        q: "Is there a booking fee?",
+        a: "No. renta.lk puts you in touch with the owner directly. You agree the price, dates and deposit with them, and we add nothing on top.",
+      },
+    ];
+  }
 
   if (c.slug === "wedding-car-rent") {
     return [
@@ -79,4 +105,18 @@ export function buildFaqs(c: Category, d: District | null, minRate: number | nul
       a: "No. renta.lk puts you in touch with the owner directly. You agree the price, dates and deposit with them, and we add nothing on top.",
     },
   ];
+}
+
+// ─── Section pages (/camping-gear, /vehicles, …) ──────────────
+
+export function sectionTitle(s: Section, minRate: number | null) {
+  const price = minRate ? ` — from ${formatRs(minRate)}/day` : "";
+  return s.slug === "vehicles"
+    ? `Vehicles for Rent in Sri Lanka — Cars, Vans & Wedding Cars${price}`
+    : `${s.noun} for Rent in Sri Lanka — ${s.examples.replace(/ · /g, ", ")}${price}`;
+}
+
+export function sectionDescription(s: Section, count: number) {
+  const lead = count > 0 ? `${count} listed now. ` : "";
+  return `${lead}${s.tagline} Rent from local owners anywhere in Sri Lanka and contact them directly — no booking fee.`;
 }

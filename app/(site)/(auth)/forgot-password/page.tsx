@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import AuthShell from "../AuthShell";
 import { ForgotForm } from "@/components/site/AuthForms";
 
@@ -6,8 +7,10 @@ export const metadata: Metadata = { title: "Reset your password — renta.lk", r
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthShell title="Reset password" subtitle="We’ll email you a link to choose a new one.">
-      <ForgotForm />
-    </AuthShell>
+    <Suspense>
+      <AuthShell title="Reset password">
+        <ForgotForm />
+      </AuthShell>
+    </Suspense>
   );
 }

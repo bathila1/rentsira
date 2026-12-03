@@ -11,11 +11,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const name = profile?.full_name?.split(" ")[0] || user.email?.split("@")[0] || "there";
 
   return (
-    <div className="wrap pt-6 sm:pt-10">
-      <div className="flex flex-col gap-1">
-        <p className="text-[14px] text-ink-2">Owner dashboard</p>
-        <h1 className="title-1">Hi, {name}</h1>
-      </div>
+    <div className="wrap pt-4 sm:pt-8">
+      <h1 className="title-1">Hi, {name}</h1>
       <DashboardNav />
       {!profile?.phone_verified && (
         <div className="mt-6">

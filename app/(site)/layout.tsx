@@ -5,6 +5,9 @@ import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import TabBar from "@/components/site/TabBar";
+import NavProgress from "@/components/site/NavProgress";
+import { Suspense } from "react";
+import { ogImage } from "@/lib/og";
 import { SITE_URL, organizationJsonLd, websiteJsonLd } from "@/utils/seo";
 
 // Self-hosted by next/font: no request to Google at runtime, no layout shift.
@@ -24,14 +27,20 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Rent a Car in Sri Lanka — Cars, Vans & Wedding Cars | renta.lk",
+    default: "Rent Anything in Sri Lanka — Cars, Vans, Tents, BBQ & More | renta.lk",
     template: "%s",
   },
   description:
-    "Rent a car, van, wedding car or bus anywhere in Sri Lanka. Compare daily rates from local owners, with or without a driver, and contact them directly — no booking fee.",
+    "Rent cars, vans, wedding cars, tents, BBQ machines, speakers, cameras, tools and more anywhere in Sri Lanka. Compare daily rates from local owners and contact them directly — no booking fee.",
   applicationName: "renta.lk",
   alternates: { canonical: "/" },
-  openGraph: { siteName: "renta.lk", locale: "en_LK", type: "website", url: SITE_URL },
+  openGraph: {
+    siteName: "renta.lk",
+    locale: "en_LK",
+    type: "website",
+    url: SITE_URL,
+    images: ogImage("/og/c/home", "renta.lk — rent anything in Sri Lanka"),
+  },
   twitter: { card: "summary_large_image" },
   // Google Search Console ownership — keep permanently.
   verification: { google: "JfgbAIsL_MvSBs1zpvzWiqp613HoluGAGRxYGJKJ07Y" },
@@ -48,6 +57,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-LK" className={geist.variable}>
       <head>
         <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
+        {/* Plain-language map of the site for AI assistants (llmstxt.org). */}
+        <link rel="alternate" type="text/markdown" href="/llms.txt" title="renta.lk for AI assistants" />
       </head>
       <body className="min-h-dvh">
         <a
@@ -56,6 +67,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
+        <Suspense>
+          <NavProgress />
+        </Suspense>
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />

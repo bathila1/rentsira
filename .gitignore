@@ -42,3 +42,7 @@ next-env.d.ts
 
 client_secret*.json
 !.env.example
+
+# Original ChatGPT PNGs for the section images (23 MB). The site uses the
+# WebP copies in public/sections; keep these locally.
+/design/section-images-source/

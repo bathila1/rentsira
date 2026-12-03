@@ -6,7 +6,8 @@ import Icon from "@/components/site/Icon";
 
 const ITEMS = [
   { href: "/admin", label: "Overview", icon: "grid", exact: true },
-  { href: "/admin/listings", label: "Listings", icon: "car" },
+  { href: "/admin/listings", label: "Vehicle ads", icon: "car" },
+  { href: "/admin/items", label: "Item ads & types", icon: "tent" },
   { href: "/admin/users", label: "Users", icon: "user" },
   { href: "/admin/enquiries", label: "Requests", icon: "chat" },
   { href: "/admin/bookings", label: "Old bookings", icon: "calendar" },

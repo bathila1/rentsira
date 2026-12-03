@@ -77,9 +77,12 @@ export async function updateSession(request: NextRequest) {
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
+    // Keep the query too, so "Post a free ad" from a tent page still has the
+    // tent preselected after logging in. safeNext() only accepts same-site paths.
+    const next = pathname + request.nextUrl.search;
     url.pathname = "/login";
     url.search = "";
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", next.slice(0, 300));
     return NextResponse.redirect(url);
   }
 

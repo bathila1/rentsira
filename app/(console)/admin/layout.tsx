@@ -7,6 +7,27 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireAdmin();
+
+  // Every admin page reads through the service-role client. Without the key,
+  // explain the fix instead of crashing with a stack trace.
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return (
+      <div className="wrap flex min-h-dvh items-center justify-center py-10">
+        <div className="card flex max-w-md flex-col gap-3 p-6">
+          <Logo />
+          <h1 className="text-[20px] font-bold tracking-[-0.02em]">Admin needs one server key</h1>
+          <p className="text-[14px] leading-relaxed text-ink-2">
+            Add <code className="rounded bg-sunken px-1.5 py-0.5 text-ink">SUPABASE_SERVICE_ROLE_KEY</code> to{" "}
+            <code className="rounded bg-sunken px-1.5 py-0.5 text-ink">.env.local</code> (and to Vercel’s environment
+            variables), then restart the server. Find it in Supabase → Project Settings → API → <em>service_role</em>.
+          </p>
+          <p className="text-[13px] text-ink-2">Keep it secret: never put it in a variable starting with NEXT_PUBLIC_.</p>
+          <Link href="/" className="btn btn-quiet btn-sm self-start">← Back to site</Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <aside className="border-b border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0">

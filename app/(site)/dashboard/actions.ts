@@ -79,7 +79,7 @@ export async function uploadPhoto(formData: FormData): Promise<Result<{ url: str
 
 // ─── Listings ───────────────────────────────────────────────
 
-export async function saveListing(id: string | null, input: ListingInput): Promise<Result<{ id: string }>> {
+export async function saveListing(id: string | null, input: ListingInput): Promise<Result<{ id: string; pending: boolean }>> {
   const { user } = await requireUser();
   const limit = await rateLimit(`listing-save:${user.id}`, 30, 60 * 60);
   if (!limit.ok) return { ok: false, error: tooManyMessage(limit.retryAfter) };
@@ -104,11 +104,11 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
       .update(row)
       .eq("id", id)
       .eq("seller_id", user.id)
-      .select("id")
+      .select("*")
       .maybeSingle();
     if (error || !data) return { ok: false, error: "Couldn’t save that listing." };
     refreshPublic();
-    return { ok: true, data: { id } };
+    return { ok: true, data: { id, pending: data.status === "pending_review" } };
   }
 
   // Free-plan cap, so the site can't be flooded from one account.
@@ -123,11 +123,11 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
   const { data, error } = await supabase
     .from("uploaded_rent_vehicles")
     .insert({ ...row, seller_id: user.id })
-    .select("id")
+    .select("*")
     .single();
   if (error || !data) return { ok: false, error: "Couldn’t create the listing. Please try again." };
   refreshPublic();
-  return { ok: true, data: { id: data.id } };
+  return { ok: true, data: { id: data.id, pending: data.status === "pending_review" } };
 }
 
 export async function setPaused(id: string, paused: boolean): Promise<Result> {
@@ -275,6 +275,15 @@ export async function confirmPhoneCode(code: string): Promise<Result> {
     .eq("seller_id", user.id)
     .eq("status", "pending_review")
     .is("reject_reason", null);
+  // Item ads too — except ones still waiting for a new item type's approval.
+  // (Ignored if the items table doesn't exist yet.)
+  await db
+    .from("item_listings")
+    .update({ status: "active" })
+    .eq("owner_id", user.id)
+    .eq("status", "pending_review")
+    .is("reject_reason", null)
+    .is("pending_type_id", null);
   refreshPublic();
   revalidatePath("/dashboard", "layout");
   return { ok: true };

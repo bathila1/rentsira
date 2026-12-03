@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import AuthShell from "../AuthShell";
 import { ResetForm } from "@/components/site/AuthForms";
 import { requireUser } from "@/lib/server/auth";
@@ -9,8 +10,10 @@ export default async function ResetPasswordPage() {
   // The emailed link signs the user in through /auth/callback first.
   await requireUser("/reset-password");
   return (
-    <AuthShell title="New password" subtitle="Choose a password you don’t use anywhere else.">
-      <ResetForm />
-    </AuthShell>
+    <Suspense>
+      <AuthShell title="New password">
+        <ResetForm />
+      </AuthShell>
+    </Suspense>
   );
 }

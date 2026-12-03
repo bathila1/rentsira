@@ -25,6 +25,7 @@
   --ivory: #faf7f1;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.06);
   --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.06), 0 18px 48px rgba(0, 0, 0, 0.1);
+  --sheen: rgba(255, 255, 255, 0.65);
   color-scheme: light;
 }
 
@@ -47,6 +48,7 @@
     --ivory: #12110f;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.6);
+    --sheen: rgba(255, 255, 255, 0.06);
     color-scheme: dark;
   }
 }
@@ -103,7 +105,25 @@
   }
 }
 
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes nav-progress { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
+
 @layer components {
+  /* Loading placeholder with a soft moving sheen. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-2xl bg-sunken;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+    animation: shimmer 1.3s infinite;
+  }
+
   .wrap {
     @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
   }
@@ -154,31 +174,49 @@
     @apply text-[13px] font-semibold tracking-[0.01em] text-accent-ink;
   }
   .display {
-    @apply text-[40px] leading-[1.04] font-bold tracking-[-0.045em] sm:text-[56px] lg:text-[72px];
+    @apply text-[38px] leading-[1.04] font-bold tracking-[-0.045em] sm:text-[52px] lg:text-[64px];
   }
+  /* Page titles stay compact on phones so the useful part of every page
+     (search, filters, listings) is on the first screen. */
   .title-1 {
-    @apply text-[32px] leading-[1.08] font-bold tracking-[-0.035em] sm:text-[44px];
+    @apply text-[26px] leading-[1.12] font-bold tracking-[-0.03em] sm:text-[36px];
   }
   .title-2 {
-    @apply text-[22px] leading-tight font-bold tracking-[-0.025em] sm:text-[28px];
+    @apply text-[20px] leading-tight font-bold tracking-[-0.022em] sm:text-[26px];
   }
   .lede {
-    @apply text-[17px] leading-[1.5] text-ink-2 sm:text-[19px];
+    @apply text-[15px] leading-[1.5] text-ink-2 sm:text-[17px];
   }
 
   .field {
     @apply h-12 w-full appearance-none rounded-2xl bg-sunken px-4 text-[16px] font-medium text-ink outline-none ring-1 ring-transparent transition placeholder:text-ink-2 focus:bg-surface focus:ring-accent;
   }
 
+  /* Horizontal chip/card row. Bleeds to the screen edge on phones so it
+     reads as scrollable, but snapping respects the side padding (the first
+     chip is never cut off), and the edges fade instead of chopping a label
+     in half. On wide screens rails of chips simply wrap. */
   .rail {
-    @apply -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8;
+    @apply -mx-5 flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain px-5 py-1 sm:-mx-8 sm:px-8;
+    scroll-padding-inline: 1.25rem;
     scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to right, transparent 0, #000 1.25rem, #000 calc(100% - 2rem), transparent 100%);
+  }
+  @media (min-width: 640px) {
+    .rail { scroll-padding-inline: 2rem; }
   }
   .rail::-webkit-scrollbar {
     display: none;
   }
   .rail > * {
     @apply snap-start;
+  }
+  @media (min-width: 1024px) {
+    .rail-wrap {
+      @apply mx-0 flex-wrap overflow-visible px-0;
+      mask-image: none;
+    }
   }
 
   .prose-legal h2 {

@@ -2,14 +2,14 @@ import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import { requireUser } from "@/lib/server/auth";
 import { createUserClient } from "@/lib/server/supabase";
-import { getOwnerListings, isLive } from "@/lib/server/owner";
+import { getAllOwnerAds, isLive } from "@/lib/server/owner";
 import ListingRow from "./ListingRow";
 
 export default async function DashboardHome() {
   const { user } = await requireUser();
   const supabase = await createUserClient();
   const [listings, { data: enquiries, count: newCount }] = await Promise.all([
-    getOwnerListings(user.id),
+    getAllOwnerAds(user.id),
     supabase
       .from("enquiries")
       .select("id, ref_code, renter_name, payload, status, created_at", { count: "exact" })
@@ -25,7 +25,7 @@ export default async function DashboardHome() {
   return (
     <div className="flex flex-col gap-10">
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Live listings" value={live} />
+        <Stat label="Live ads" value={live} />
         <Stat label="New requests" value={newCount ?? 0} accent={(newCount ?? 0) > 0} />
         <Stat label="Boosted now" value={boosted} />
       </div>
@@ -55,22 +55,22 @@ export default async function DashboardHome() {
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="title-2">Your listings</h2>
-          <Link href="/dashboard/listings/new" className="btn btn-primary btn-sm">
-            <Icon name="plus" size={16} stroke={2.4} /> Add vehicle
+          <h2 className="title-2">Your ads</h2>
+          <Link href="/get-started" className="btn btn-primary btn-sm">
+            <Icon name="plus" size={16} stroke={2.4} /> Post an ad
           </Link>
         </div>
         {listings.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink"><Icon name="car" size={28} /></span>
-            <h3 className="text-[18px] font-semibold">List your first vehicle</h3>
-            <p className="max-w-sm text-[15px] text-ink-2">It takes about three minutes. Renters in your district will be able to call you straight away.</p>
-            <Link href="/dashboard/listings/new" className="btn btn-primary mt-2">Add a vehicle</Link>
+            <h3 className="text-[18px] font-semibold">Post your first ad</h3>
+            <p className="max-w-sm text-[15px] text-ink-2">A vehicle, a tent, a BBQ machine, a speaker — anything. It takes about two minutes, and renters in your district can call you straight away.</p>
+            <Link href="/get-started" className="btn btn-primary mt-2">Post a free ad</Link>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {listings.slice(0, 5).map((l) => <ListingRow key={l.id} listing={l} />)}
-            {listings.length > 5 && <Link href="/dashboard/listings" className="btn btn-quiet self-center">All {listings.length} listings</Link>}
+            {listings.slice(0, 5).map((l) => <ListingRow key={`${l.kind}-${l.id}`} listing={l} />)}
+            {listings.length > 5 && <Link href="/dashboard/listings" className="btn btn-quiet self-center">All {listings.length} ads</Link>}
           </div>
         )}
       </section>

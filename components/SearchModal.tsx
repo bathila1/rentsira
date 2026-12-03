@@ -40,6 +40,13 @@ export default function SearchModal({ onClose }: { onClose: () => void }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Search failed");
 
+      // The v2 API answers with the best page to open.
+      if (typeof data.url === "string" && data.url.startsWith("/")) {
+        onClose();
+        router.push(data.url);
+        return;
+      }
+
       // Build URL params from AI response
       const params = new URLSearchParams();
       if (data.make) params.set("make", data.make);

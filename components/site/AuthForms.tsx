@@ -42,6 +42,41 @@ function GoogleButton({ next }: { next: string }) {
   );
 }
 
+/** Password with a show/hide toggle — fewer typos on phone keyboards. */
+function PasswordInput({
+  id,
+  value,
+  onChange,
+  autoComplete,
+}: {
+  id?: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  autoComplete: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="relative block">
+      <input
+        id={id}
+        type={show ? "text" : "password"}
+        required
+        autoComplete={autoComplete}
+        value={value}
+        onChange={onChange}
+        className="field pr-16"
+      />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full px-2.5 py-1 text-[13px] font-semibold text-ink-2 hover:text-ink"
+      >
+        {show ? "Hide" : "Show"}
+      </button>
+    </span>
+  );
+}
+
 function Divider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 text-[12px] text-ink-2">
@@ -61,11 +96,11 @@ export function LoginForm() {
   const failed = useSearchParams().get("error");
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {failed && <Alert>That sign-in link didn’t work. Please try again.</Alert>}
       {error && <Alert>{error}</Alert>}
       <GoogleButton next={next} />
-      <Divider label="or with email" />
+      <Divider label="or" />
       <form
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
@@ -91,20 +126,18 @@ export function LoginForm() {
         <Field label="Email">
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
         </Field>
-        <Field label="Password">
-          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
-        </Field>
-        <div className="flex justify-end">
-          <Link href="/forgot-password" className="text-[14px] font-medium text-accent-ink hover:underline">Forgot password?</Link>
+        <div className="flex flex-col gap-1.5">
+          <span className="flex items-center justify-between text-[13px] font-medium text-ink-2">
+            <label htmlFor="login-password">Password</label>
+            <Link href="/forgot-password" className="font-semibold text-accent-ink hover:underline">Forgot?</Link>
+          </span>
+          <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </div>
         <Turnstile onToken={setCaptcha} />
         <button type="submit" disabled={busy} className="btn btn-primary w-full">
           {busy && <Spinner />} Sign in
         </button>
       </form>
-      <p className="text-center text-[14px] text-ink-2">
-        New to renta.lk? <Link href={`/register${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-accent-ink hover:underline">Create an account</Link>
-      </p>
     </div>
   );
 }
@@ -120,10 +153,10 @@ export function RegisterForm() {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {error && <Alert>{error}</Alert>}
       <GoogleButton next={next} />
-      <Divider label="or with email" />
+      <Divider label="or" />
       <form
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
@@ -170,31 +203,23 @@ export function RegisterForm() {
         <Field label="Your name" error={errors.full_name}>
           <input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="field" />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mobile number" error={errors.phone} hint="We’ll text a code to verify it">
-            <input required type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" value={form.phone} onChange={set("phone")} className="field" />
-          </Field>
-          <Field label="WhatsApp (if different)" error={errors.phoneWhatsapp}>
-            <input type="tel" inputMode="tel" placeholder="Optional" value={form.phoneWhatsapp} onChange={set("phoneWhatsapp")} className="field" />
-          </Field>
-        </div>
+        <Field label="Mobile number" error={errors.phone}>
+          <input required type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" value={form.phone} onChange={set("phone")} className="field" />
+        </Field>
         <Field label="Email" error={errors.email}>
           <input required type="email" autoComplete="email" value={form.email} onChange={set("email")} className="field" />
         </Field>
-        <Field label="Password" error={errors.password} hint="At least 8 characters">
-          <input required type="password" autoComplete="new-password" value={form.password} onChange={set("password")} className="field" />
+        <Field label="Password (8+ characters)" error={errors.password}>
+          <PasswordInput value={form.password} onChange={set("password")} autoComplete="new-password" />
         </Field>
         <Turnstile onToken={setCaptcha} />
         <button type="submit" disabled={busy} className="btn btn-primary w-full">
           {busy && <Spinner />} Create account
         </button>
-        <p className="text-center text-[12px] leading-relaxed text-ink-2">
-          By creating an account you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
+        <p className="text-center text-[12px] text-ink-2">
+          By continuing you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
         </p>
       </form>
-      <p className="text-center text-[14px] text-ink-2">
-        Already have an account? <Link href="/login" className="font-semibold text-accent-ink hover:underline">Sign in</Link>
-      </p>
     </div>
   );
 }
@@ -254,8 +279,8 @@ export function ResetForm() {
       }}
     >
       {error && <Alert>{error}</Alert>}
-      <Field label="New password" hint="At least 8 characters">
-        <input type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+      <Field label="New password (8+ characters)">
+        <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
       </Field>
       <button type="submit" disabled={busy} className="btn btn-primary w-full">{busy && <Spinner />} Save password</button>
     </form>

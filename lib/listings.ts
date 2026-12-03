@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { createPublicClient } from "@/utils/supabase/public";
+import { isOwnStorageUrl } from "@/lib/storage-url";
+import { getItemInventoryRows } from "@/lib/items";
 import {
   type Category,
   type District,
@@ -27,6 +29,29 @@ const COLUMNS =
 /** Active listings only, with boost_rank (2 featured, 1 bumped, 0 regular). */
 const VIEW = "listings_public";
 
+/**
+ * Fallback for a database where the v2 migration hasn't been run yet: the
+ * view doesn't exist, so read the original v1 table (which has no status or
+ * featured columns). The first customers' listings must show either way.
+ */
+const BASE = "uploaded_rent_vehicles";
+const BASE_COLUMNS =
+  "id, created_at, type, make, model, year, seller_id, image_urls, fuel_type, with_driver, daily_rate, weekly_rate, monthly_rate, latitude, longitude, district, bumped_until, description, seat_count, manual_seller_name, manual_seller_phone";
+
+/** Until when to skip the view after finding it missing (re-checked every 5 min). */
+let baseUntil = 0;
+const viewMissing = (e: { code?: string } | null) => !!e && (e.code === "PGRST205" || e.code === "42P01" || e.code === "42703");
+
+function source(): { table: string; columns: string; v1: boolean } {
+  return Date.now() < baseUntil
+    ? { table: BASE, columns: BASE_COLUMNS, v1: true }
+    : { table: VIEW, columns: COLUMNS, v1: false };
+}
+
+function markViewMissing() {
+  baseUntil = Date.now() + 5 * 60_000;
+}
+
 type Row = {
   id: string;
   created_at: string;
@@ -45,8 +70,8 @@ type Row = {
   longitude: number | null;
   district: string | null;
   bumped_until: string | null;
-  featured_until: string | null;
-  boost_rank: number | null;
+  featured_until?: string | null;
+  boost_rank?: number | null;
   description: string | null;
   seat_count: number | null;
   manual_seller_name: string | null;
@@ -54,6 +79,8 @@ type Row = {
 };
 
 export type Listing = {
+  /** Which table it came from; vehicles keep the v1 table, items have their own. */
+  kind: "vehicle" | "item";
   id: string;
   url: string;
   title: string;
@@ -81,6 +108,13 @@ export type Listing = {
   manualSellerName: string | null;
   manualSellerPhone: string | null;
   createdAt: string;
+  /** Items only. */
+  town?: string | null;
+  quantity?: number | null;
+  delivery?: boolean;
+  eventRate?: number | null;
+  /** Set on "near me" results. */
+  distanceKm?: number;
 };
 
 function toListing(r: Row): Listing {
@@ -93,7 +127,10 @@ function toListing(r: Row): Listing {
   // category portal.
   const base = district ? cityPath(category, district) : `/${category.slug}/sri-lanka`;
 
+  const rank = r.boost_rank ?? (r.bumped_until && new Date(r.bumped_until) > new Date() ? 1 : 0);
+
   return {
+    kind: "vehicle",
     id: r.id,
     url: `${base}/${listingSlug({ make, model, year: r.year, id: r.id })}`,
     title: [make, model, r.year].filter(Boolean).join(" ") || "Vehicle",
@@ -110,9 +147,9 @@ function toListing(r: Row): Listing {
     fuel: r.fuel_type,
     seats: r.seat_count,
     withDriver: !!r.with_driver,
-    images: (r.image_urls ?? []).filter(isSafeImageUrl),
-    boosted: (r.boost_rank ?? 0) > 0,
-    featured: (r.boost_rank ?? 0) === 2,
+    images: (r.image_urls ?? []).filter(isOwnStorageUrl),
+    boosted: rank > 0,
+    featured: rank === 2,
     description: (r.description ?? "").trim(),
     lat: r.latitude,
     lng: r.longitude,
@@ -125,13 +162,6 @@ function toListing(r: Row): Listing {
 
 const positive = (n: number | null) => (typeof n === "number" && n > 0 ? n : null);
 
-/** Only our own storage bucket; a hand-edited row cannot point images elsewhere. */
-function isSafeImageUrl(url: unknown): url is string {
-  return (
-    typeof url === "string" &&
-    /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//.test(url)
-  );
-}
 
 /** Escapes % _ and \ so user text is matched literally by ilike. */
 function escapeLike(value: string) {
@@ -152,55 +182,71 @@ export type ListingQuery = {
 export async function findListings(
   query: ListingQuery,
 ): Promise<{ items: Listing[]; total: number }> {
+  // Item categories live in their own table.
+  if (query.category && query.category.kind === "item") return { items: [], total: 0 };
+
   const supabase = createPublicClient();
   const limit = Math.min(Math.max(query.limit ?? 24, 1), 60);
   const offset = Math.max(query.offset ?? 0, 0);
 
-  let req = supabase.from(VIEW).select(COLUMNS, { count: "exact" });
+  const run = () => {
+    const src = source();
+    let req = supabase.from(src.table).select(src.columns, { count: "exact" });
 
-  if (query.category && query.category.types.length) {
-    req = req.in("type", [...query.category.types]);
-  }
-  if (query.district) {
-    req = req.ilike("district", escapeLike(query.district.name));
-  }
-  if (query.withDriver) req = req.eq("with_driver", true);
-  if (query.maxDailyRate && query.maxDailyRate > 0) {
-    req = req.lte("daily_rate", Math.floor(query.maxDailyRate));
-  }
+    if (query.category && query.category.types.length) {
+      req = req.in("type", [...query.category.types]);
+    }
+    if (query.district) {
+      req = req.ilike("district", escapeLike(query.district.name));
+    }
+    if (query.withDriver) req = req.eq("with_driver", true);
+    if (query.maxDailyRate && query.maxDailyRate > 0) {
+      req = req.lte("daily_rate", Math.floor(query.maxDailyRate));
+    }
 
-  // PostgREST's or() takes a filter *string*, so the text is cut down to
-  // characters that cannot change the filter's structure before it goes in.
-  const q = (query.q ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().slice(0, 40);
-  if (q) {
-    const words = q.split(/\s+/).slice(0, 3);
-    req = req.or(
-      words.flatMap((w) => [`make.ilike.%${w}%`, `model.ilike.%${w}%`, `type.ilike.%${w}%`]).join(","),
-    );
-  }
+    // PostgREST's or() takes a filter *string*, so the text is cut down to
+    // characters that cannot change the filter's structure before it goes in.
+    const q = (query.q ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().slice(0, 40);
+    if (q) {
+      const words = q.split(/\s+/).slice(0, 3);
+      req = req.or(
+        words.flatMap((w) => [`make.ilike.%${w}%`, `model.ilike.%${w}%`, `type.ilike.%${w}%`]).join(","),
+      );
+    }
 
-  const { data, count, error } = await req
-    .order("boost_rank", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range(offset, offset + limit - 1);
+    const ordered = src.v1
+      ? req.order("bumped_until", { ascending: false, nullsFirst: false })
+      : req.order("boost_rank", { ascending: false });
+    return ordered.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
+  };
+
+  let { data, count, error } = await run();
+  if (viewMissing(error) && !source().v1) {
+    markViewMissing();
+    ({ data, count, error } = await run());
+  }
 
   if (error) {
     console.error("findListings failed:", error.message);
     return { items: [], total: 0 };
   }
-  return { items: ((data ?? []) as Row[]).map(toListing), total: count ?? 0 };
+  return { items: ((data ?? []) as unknown as Row[]).map(toListing), total: count ?? 0 };
 }
 
 /** One listing by id; cached per request so metadata and page share the query. */
 export const getListing = cache(async (id: string): Promise<Listing | null> => {
   const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from(VIEW)
-    .select(COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
+  const run = () => {
+    const src = source();
+    return supabase.from(src.table).select(src.columns).eq("id", id).maybeSingle();
+  };
+  let { data, error } = await run();
+  if (viewMissing(error) && !source().v1) {
+    markViewMissing();
+    ({ data, error } = await run());
+  }
   if (error || !data) return null;
-  return toListing(data as Row);
+  return toListing(data as unknown as Row);
 });
 
 export type OwnerContact = {
@@ -248,10 +294,13 @@ export type Inventory = {
  */
 export const getInventory = cache(async (): Promise<Inventory> => {
   const supabase = createPublicClient();
-  const { data } = await supabase
-    .from(VIEW)
-    .select("type, district, daily_rate")
-    .limit(10000);
+  const run = () => supabase.from(source().table).select("type, district, daily_rate").limit(10000);
+  let { data, error } = await run();
+  if (viewMissing(error) && !source().v1) {
+    markViewMissing();
+    ({ data, error } = await run());
+  }
+  const itemRows = await getItemInventoryRows();
 
   const counts = new Map<string, Map<string, number>>();
   const minRate = new Map<string, Map<string, number>>();
@@ -271,14 +320,29 @@ export const getInventory = cache(async (): Promise<Inventory> => {
     const cat = categoryForType(row.type).slug;
     const dist = row.district ? slugify(row.district) : "";
     const rate = positive(row.daily_rate);
-    for (const c of new Set([cat, "vehicle-rent"])) {
+    for (const c of new Set([cat, "vehicle-rent", "section:vehicles"])) {
       bump(c, "", rate);
       if (dist) bump(c, dist, rate);
     }
   }
 
-  return { counts, minRate, total: data?.length ?? 0 };
+  // Item ads count towards their type and their section ("section:camping-gear").
+  for (const row of itemRows) {
+    const dist = row.district ? slugify(row.district) : "";
+    const rate = positive(row.price_daily);
+    for (const c of [row.type_slug, `section:${row.section}`]) {
+      bump(c, "", rate);
+      if (dist) bump(c, dist, rate);
+    }
+  }
+
+  return { counts, minRate, total: (data?.length ?? 0) + itemRows.length };
 });
+
+/** Listings in a whole section ("vehicles", "camping-gear"), optionally in one district. */
+export function sectionCount(inv: Inventory, section: string, district?: District | null) {
+  return inv.counts.get(`section:${section}`)?.get(district?.slug ?? "") ?? 0;
+}
 
 export function countFor(inv: Inventory, category: Category, district?: District | null) {
   return inv.counts.get(category.slug)?.get(district?.slug ?? "") ?? 0;

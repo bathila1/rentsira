@@ -2,20 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import ListingCard from "@/components/site/ListingCard";
+import SmartSearch from "@/components/site/SmartSearch";
 import { EmptyState } from "@/components/site/Blocks";
-import { CATEGORIES, DISTRICTS, getCategory, getDistrict } from "@/lib/catalog";
-import { findListings } from "@/lib/listings";
+import { cityPath, distanceKm, getDistrict, getSection, nearestDistrict, parseNear, SECTIONS } from "@/lib/catalog";
+import { findListings, type Listing } from "@/lib/listings";
+import { findItems } from "@/lib/items";
+import { findCategory } from "@/lib/item-types";
+import { understand } from "@/lib/search";
 
 // Endless parameter combinations: keep them out of the index, but let Google
 // follow through to the listings.
 export const metadata: Metadata = {
-  title: "Search vehicles for rent — renta.lk",
+  title: "Search rentals in Sri Lanka — renta.lk",
   robots: { index: false, follow: true },
   alternates: { canonical: "/search" },
 };
 
 const PAGE_SIZE = 24;
-const PRICE_CAPS = [5000, 10000, 15000, 25000, 50000];
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -23,95 +26,161 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 
 export default async function SearchPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const category = getCategory(one(sp.category));
-  const district = getDistrict(one(sp.district));
-  const q = one(sp.q).slice(0, 60);
-  const withDriver = one(sp.driver) === "1";
-  const max = Number(one(sp.max)) || 0;
+  const rawQ = one(sp.q).slice(0, 160);
   const page = Math.min(Math.max(parseInt(one(sp.page), 10) || 1, 1), 100);
+  const withDriver = one(sp.driver) === "1";
+  const maxParam = Math.min(Math.max(parseInt(one(sp.max), 10) || 0, 0), 10_000_000);
 
-  const { items, total } = await findListings({
-    category,
-    district,
-    q,
-    withDriver,
-    maxDailyRate: PRICE_CAPS.includes(max) ? max : undefined,
-    limit: PAGE_SIZE,
-    offset: (page - 1) * PAGE_SIZE,
-  });
+  const near = parseNear(one(sp.near));
+  let category = await findCategory(one(sp.category));
+  let section = category ? getSection(category.section) : getSection(one(sp.section));
+  let district = getDistrict(one(sp.district));
+  let q = rawQ;
+  let max = maxParam;
 
-  const pages = Math.max(Math.ceil(total / PAGE_SIZE), 1);
+  // Plain words with no structure (the no-JavaScript path of the search box):
+  // run them through the same parser, rules only.
+  if (rawQ && !category) {
+    const intent = await understand({ query: rawQ, district: district?.slug, section: section?.slug }, { ai: false });
+    category = intent.category;
+    section = intent.section ?? section;
+    district = intent.district ?? district;
+    q = intent.q;
+    max = intent.maxDailyRate ?? max;
+  }
+
+  const query = { district, q, maxDailyRate: max || undefined, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
+  let items: Listing[] = [];
+  let total = 0;
+
+  if (near) {
+    // "Near me": the 60 closest ads in scope, by the ad's own pin when it has
+    // one, otherwise its district's capital.
+    const wide = { q, maxDailyRate: max || undefined, limit: 60 };
+    const wantVehicles = category ? category.kind === "vehicle" : !section || section.slug === "vehicles";
+    const wantItems = category ? category.kind === "item" : !section || section.slug !== "vehicles";
+    const [v, i] = await Promise.all([
+      wantVehicles ? findListings({ ...wide, category: category?.kind === "vehicle" ? category : null, withDriver }) : { items: [] as Listing[], total: 0 },
+      wantItems ? findItems({ ...wide, category: category?.kind === "item" ? category : null, section: !category && section && section.slug !== "vehicles" ? section.slug : null }) : { items: [] as Listing[], total: 0 },
+    ]);
+    items = [...v.items, ...i.items]
+      .map((l) => {
+        const lat = l.lat ?? l.district?.lat;
+        const lng = l.lng ?? l.district?.lng;
+        return { ...l, distanceKm: lat != null && lng != null ? distanceKm(near.lat, near.lng, lat, lng) : 9999 };
+      })
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+    total = items.length;
+    district = null;
+  } else if (category) {
+    ({ items, total } = category.kind === "item"
+      ? await findItems({ ...query, category })
+      : await findListings({ ...query, category, withDriver }));
+  } else if (section?.slug === "vehicles") {
+    ({ items, total } = await findListings({ ...query, withDriver }));
+  } else if (section) {
+    ({ items, total } = await findItems({ ...query, section: section.slug }));
+  } else {
+    // Everything: vehicles and items side by side, newest first.
+    const [v, i] = await Promise.all([findListings({ ...query, withDriver }), findItems(query)]);
+    items = [...v.items, ...i.items].sort((a, b) => (a.boosted === b.boosted ? b.createdAt.localeCompare(a.createdAt) : a.boosted ? -1 : 1));
+    total = v.total + i.total;
+  }
+
+  const pages = near ? 1 : Math.max(Math.ceil(total / PAGE_SIZE), 1);
   const pageHref = (n: number) => {
     const params = new URLSearchParams();
     if (category) params.set("category", category.slug);
+    else if (section) params.set("section", section.slug);
     if (district) params.set("district", district.slug);
     if (q) params.set("q", q);
     if (withDriver) params.set("driver", "1");
-    if (PRICE_CAPS.includes(max)) params.set("max", String(max));
+    if (max) params.set("max", String(max));
+    if (near) params.set("near", `${near.lat},${near.lng}`);
     if (n > 1) params.set("page", String(n));
     return `/search?${params.toString()}`;
   };
+  const scopeHref = (s: string | null) => {
+    const params = new URLSearchParams();
+    if (s) params.set("section", s);
+    if (district) params.set("district", district.slug);
+    if (near) params.set("near", `${near.lat},${near.lng}`);
+    if (q) params.set("q", q);
+    return `/search?${params.toString()}`;
+  };
+  const nearArea = near ? nearestDistrict(near.lat, near.lng) : null;
+
+  const what = category?.plural.toLowerCase() ?? (section && section.slug !== "vehicles" ? section.noun.toLowerCase() : section ? "vehicles" : "rentals");
 
   return (
-    <div className="wrap pt-8 sm:pt-12">
-      <h1 className="title-1">Search</h1>
-
-      <form action="/search" method="get" role="search" className="card mt-6 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
-        <label className="relative">
-          <span className="sr-only">Make or model</span>
-          <Icon name="search" size={18} stroke={2} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-2" />
-          <input name="q" defaultValue={q} placeholder="Toyota, Premio, KDH…" maxLength={60} className="field pl-11" />
-        </label>
-        <label>
-          <span className="sr-only">Type</span>
-          <select name="category" defaultValue={category?.slug ?? ""} className="field cursor-pointer">
-            <option value="">Any type</option>
-            {CATEGORIES.filter((c) => c.slug !== "vehicle-rent").map((c) => (
-              <option key={c.slug} value={c.slug}>{c.plural}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">District</span>
-          <select name="district" defaultValue={district?.slug ?? ""} className="field cursor-pointer">
-            <option value="">All districts</option>
-            {DISTRICTS.map((d) => (
-              <option key={d.slug} value={d.slug}>{d.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Maximum daily rate</span>
-          <select name="max" defaultValue={PRICE_CAPS.includes(max) ? String(max) : ""} className="field cursor-pointer">
-            <option value="">Any price</option>
-            {PRICE_CAPS.map((p) => (
-              <option key={p} value={p}>Up to Rs {p.toLocaleString("en-LK")}/day</option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-1">
-          <label className="flex h-12 cursor-pointer items-center gap-2 rounded-2xl bg-sunken px-4 text-[15px] font-medium whitespace-nowrap">
-            <input type="checkbox" name="driver" value="1" defaultChecked={withDriver} className="size-4 accent-[var(--accent)]" />
-            With driver
-          </label>
-          <button type="submit" className="btn btn-primary flex-1 lg:flex-none">Search</button>
-        </div>
-      </form>
-
-      <p className="mt-8 text-[15px] text-ink-2" aria-live="polite">
-        {total === 0 ? "No matches" : `${total} ${total === 1 ? "vehicle" : "vehicles"}`}
+    <div className="wrap pt-5 sm:pt-10">
+      <h1 className="title-1">
+        {category ? `${category.plural} for rent` : section ? `${section.name} for rent` : "Search"}
         {district ? ` in ${district.name}` : ""}
-      </p>
+        {near ? " near you" : ""}
+      </h1>
+      {nearArea && <p className="mt-1 text-[14px] text-ink-2">Closest first · around {nearArea.name}</p>}
+
+      <div className="mt-4 max-w-3xl">
+        <SmartSearch section={section?.slug ?? ""} district={district?.slug ?? ""} size="md" />
+      </div>
+
+      {/* Minimal filters: scope chips, plus the driver toggle for vehicles. */}
+      <nav aria-label="Filter by section" className="rail rail-wrap mt-4">
+        <Link href={scopeHref(null)} className={`chip ${!section ? "chip-active" : ""}`}>All</Link>
+        {SECTIONS.map((s) => (
+          <Link key={s.slug} href={scopeHref(s.slug)} className={`chip ${section?.slug === s.slug && !category ? "chip-active" : ""}`}>
+            <Icon name={s.icon} size={15} /> {s.name}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-[14px] text-ink-2" aria-live="polite">
+        <span>
+          {total === 0 ? "No matches" : `${total} ${what}`}
+          {q ? ` matching “${q}”` : ""}
+          {max ? ` under Rs ${max.toLocaleString("en-LK")}/day` : ""}
+        </span>
+        {category && district && (
+          <Link href={cityPath(category, district)} className="text-accent-ink hover:underline">
+            See the {category.noun.toLowerCase()} page for {district.name}
+          </Link>
+        )}
+        {(!section || section.slug === "vehicles") && (
+          <Link
+            href={(() => {
+              const p = new URL(pageHref(1), "http://x").searchParams;
+              if (withDriver) p.delete("driver");
+              else p.set("driver", "1");
+              return `/search?${p.toString()}`;
+            })()}
+            className={`chip h-8 text-[13px] ${withDriver ? "chip-active" : ""}`}
+          >
+            <Icon name="steering" size={14} stroke={2} /> With driver
+          </Link>
+        )}
+      </div>
 
       <div className="mt-5">
         {items.length > 0 ? (
           <div className="grid grid-cols-1 gap-x-5 gap-y-9 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((l, i) => (
-              <ListingCard key={l.id} listing={l} priority={i < 3} />
+              <ListingCard key={`${l.kind}-${l.id}`} listing={l} priority={i < 3} />
             ))}
           </div>
         ) : (
-          <EmptyState title="Nothing matches yet" body="Try fewer filters — or tell us what you need and we’ll find an owner for you." />
+          <EmptyState
+            title="Nothing matches yet"
+            body="Try fewer words or another district. Own one? Post a free ad and be the first renters find."
+            actions={
+              <>
+                <Link href={category?.kind === "item" ? `/dashboard/items/new?section=${category.section}&type=${category.slug}` : "/get-started"} className="btn btn-primary">
+                  Post a free ad
+                </Link>
+                <Link href="/" className="btn btn-quiet">Browse categories</Link>
+              </>
+            }
+          />
         )}
       </div>
 

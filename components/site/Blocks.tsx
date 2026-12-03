@@ -60,19 +60,29 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
   );
 }
 
-export function EmptyState({ title, body }: { title: string; body: string }) {
+export function EmptyState({
+  title,
+  body,
+  actions,
+}: {
+  title: string;
+  body: string;
+  /** Replaces the default vehicle buttons. */
+  actions?: React.ReactNode;
+}) {
   return (
-    <div className="card flex flex-col items-center gap-4 px-6 py-14 text-center">
-      <span className="flex size-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink">
-        <Icon name="search" size={26} stroke={2} />
-      </span>
-      <div className="flex max-w-sm flex-col gap-1.5">
-        <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h2>
-        <p className="text-[15px] leading-relaxed text-ink-2">{body}</p>
+    <div className="card flex flex-col items-center gap-3 px-5 py-7 text-center sm:py-10">
+      <div className="flex max-w-sm flex-col gap-1">
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em]">{title}</h2>
+        <p className="text-[14px] leading-relaxed text-ink-2">{body}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <Link href="/request" className="btn btn-primary">Request a vehicle</Link>
-        <Link href="/get-started" className="btn btn-quiet">List yours free</Link>
+        {actions ?? (
+          <>
+            <Link href="/request" className="btn btn-primary">Request a vehicle</Link>
+            <Link href="/get-started" className="btn btn-quiet">List yours free</Link>
+          </>
+        )}
       </div>
     </div>
   );

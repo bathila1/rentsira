@@ -14,7 +14,7 @@ const TABS = [
 export default function DashboardNav() {
   const path = usePathname() ?? "";
   return (
-    <nav aria-label="Dashboard" className="rail mt-6">
+    <nav aria-label="Dashboard" className="rail rail-wrap mt-4">
       {TABS.map((t) => {
         const active = t.exact ? path === t.href : path.startsWith(t.href);
         return (

@@ -36,6 +36,12 @@ export default function SearchBarBig() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Search failed");
 
+      // The v2 API answers with the best page to open.
+      if (typeof data.url === "string" && data.url.startsWith("/")) {
+        router.push(data.url);
+        return;
+      }
+
       const params = new URLSearchParams();
       for (const key of [
         "make",

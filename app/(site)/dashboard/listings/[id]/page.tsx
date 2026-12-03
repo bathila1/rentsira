@@ -6,7 +6,7 @@ import ListingForm from "../../ListingForm";
 export default async function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { user } = await requireUser();
+  const { user, profile } = await requireUser();
   const supabase = await createUserClient();
   const { data: v } = await supabase
     .from("uploaded_rent_vehicles")
@@ -21,6 +21,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
       <h2 className="title-2">Edit {v.make} {v.model}</h2>
       <ListingForm
         id={id}
+        profile={{ name: profile?.full_name ?? "", phone: profile?.phone ?? "" }}
         initial={{
           type: v.type,
           make: v.make ?? "",

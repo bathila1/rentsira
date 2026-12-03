@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIES, DISTRICTS } from "@/lib/catalog";
+import { CATEGORIES, DISTRICTS, SECTIONS } from "@/lib/catalog";
 
 /**
  * Input rules shared by forms (instant feedback) and server actions (the
@@ -62,6 +62,44 @@ export const listingSchema = z.object({
   image_urls: z.array(z.string().url().max(400)).min(1, "Add at least one photo").max(10),
 });
 export type ListingInput = z.input<typeof listingSchema>;
+
+// ─── Item ads (everything that isn't a vehicle) ─────────────
+
+const ITEM_SECTIONS = SECTIONS.filter((s) => s.slug !== "vehicles").map((s) => s.slug) as [string, ...string[]];
+
+const optionalPrice = z
+  .union([z.literal(""), z.coerce.number().int().min(50, "At least Rs 50").max(10_000_000)])
+  .transform((v) => (v === "" ? null : v));
+
+export const itemSchema = z
+  .object({
+    section: z.enum(ITEM_SECTIONS, { errorMap: () => ({ message: "Pick a category" }) }),
+    /** A known type slug, or "" when the owner suggests a new one. */
+    type_slug: z.union([z.literal(""), z.string().regex(/^[a-z0-9-]{3,60}$/)]),
+    new_type: plain(40),
+    title: plain(80).pipe(z.string().min(3, "Give your ad a short title")),
+    description: plain(1500),
+    district: z.enum(districtNames, { errorMap: () => ({ message: "Choose your district" }) }),
+    town: plain(40),
+    price_daily: optionalPrice,
+    price_weekly: optionalPrice,
+    price_event: optionalPrice,
+    quantity: z.coerce.number().int().min(1).max(999),
+    delivery: z.boolean(),
+    image_urls: z.array(z.string().url().max(400)).min(1, "Add at least one photo").max(10),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.type_slug && v.new_type.length < 3) {
+      ctx.addIssue({ code: "custom", path: ["type_slug"], message: "Pick what you’re renting out, or add a new item type" });
+    }
+    if (!v.type_slug && /[^a-zA-Z0-9 &'-]/.test(v.new_type)) {
+      ctx.addIssue({ code: "custom", path: ["new_type"], message: "Use letters and numbers only" });
+    }
+    if (v.price_daily === null && v.price_event === null) {
+      ctx.addIssue({ code: "custom", path: ["price_daily"], message: "Add a price per day or per event" });
+    }
+  });
+export type ItemInput = z.input<typeof itemSchema>;
 
 export const profileSchema = z.object({
   full_name: plain(80).pipe(z.string().min(2, "Enter your name")),

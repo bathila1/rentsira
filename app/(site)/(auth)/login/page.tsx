@@ -7,10 +7,10 @@ export const metadata: Metadata = { title: "Sign in — renta.lk", robots: { ind
 
 export default function LoginPage() {
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to manage your listings and requests.">
-      <Suspense>
+    <Suspense>
+      <AuthShell mode="login">
         <LoginForm />
-      </Suspense>
-    </AuthShell>
+      </AuthShell>
+    </Suspense>
   );
 }

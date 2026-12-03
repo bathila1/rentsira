@@ -7,10 +7,10 @@ export const metadata: Metadata = { title: "Create an account — renta.lk", rob
 
 export default function RegisterPage() {
   return (
-    <AuthShell title="List on renta.lk" subtitle="Free to join. Your first listing goes live in minutes.">
-      <Suspense>
+    <Suspense>
+      <AuthShell mode="register">
         <RegisterForm />
-      </Suspense>
-    </AuthShell>
+      </AuthShell>
+    </Suspense>
   );
 }

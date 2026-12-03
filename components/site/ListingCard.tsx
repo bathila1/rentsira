@@ -13,11 +13,14 @@ export default function ListingCard({
   className?: string;
 }) {
   const l = listing;
-  const meta = [
-    l.districtName,
-    l.seats ? `${l.seats} seats` : null,
-    l.withDriver ? "With driver" : "Self-drive",
-  ].filter(Boolean);
+  const meta =
+    l.kind === "item"
+      ? [l.town || l.districtName, l.delivery ? "Delivers" : null].filter(Boolean)
+      : [l.districtName, l.seats ? `${l.seats} seats` : null, l.withDriver ? "With driver" : "Self-drive"].filter(Boolean);
+  if (typeof l.distanceKm === "number") meta.unshift(l.distanceKm < 1 ? "Under 1 km" : `${Math.round(l.distanceKm)} km away`);
+  // Items priced only per event show that price instead of "Ask owner".
+  const price = l.dailyRate ?? l.eventRate ?? null;
+  const unit = l.dailyRate ? "day" : l.eventRate ? "event" : null;
 
   return (
     <Link href={l.url} className={`group flex flex-col gap-3 ${className}`}>
@@ -52,8 +55,8 @@ export default function ListingCard({
         <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-ink">{l.title}</h3>
         <p className="text-[14px] text-ink-2">{meta.join(" · ")}</p>
         <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">
-          {formatRs(l.dailyRate)}
-          {l.dailyRate && <span className="text-[14px] font-normal text-ink-2"> / day</span>}
+          {formatRs(price)}
+          {unit && <span className="text-[14px] font-normal text-ink-2"> / {unit}</span>}
         </p>
       </div>
     </Link>

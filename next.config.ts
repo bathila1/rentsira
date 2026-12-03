@@ -11,6 +11,14 @@ import type { NextConfig } from "next";
  */
 const isDev = process.env.NODE_ENV !== "production";
 
+const SUPABASE_HOST = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname || "*.supabase.co";
+  } catch {
+    return "*.supabase.co";
+  }
+})();
+
 const csp = [
   "default-src 'self'",
   // 'unsafe-eval' is only needed by the dev server's hot reload, never in
@@ -80,8 +88,10 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 2592000,
     remotePatterns: [
       {
+        // Only this project's storage — not every Supabase project — so the
+        // image optimiser can't be used as a free proxy for other sites.
         protocol: "https",
-        hostname: "*.supabase.co",
+        hostname: SUPABASE_HOST,
         port: "",
         pathname: "/storage/v1/object/public/**",
       },
@@ -92,10 +102,11 @@ const nextConfig: NextConfig = {
         pathname: "/**",
       },
       {
+        // Optional section-image mirror (lib/images.ts): our repo only.
         protocol: "https",
         hostname: "cdn.jsdelivr.net",
         port: "",
-        pathname: "/**",
+        pathname: "/gh/bathila1/**",
       },
     ],
   },

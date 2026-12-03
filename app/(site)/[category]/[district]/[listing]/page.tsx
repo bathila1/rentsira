@@ -7,7 +7,9 @@ import Icon, { WhatsAppIcon } from "@/components/site/Icon";
 import ListingCard from "@/components/site/ListingCard";
 import JsonLd from "@/components/JsonLd";
 import { AdSlot, Breadcrumbs } from "@/components/site/Blocks";
-import { cityPath, listingIdFromSlug } from "@/lib/catalog";
+import { cityPath, getSection, listingIdFromSlug } from "@/lib/catalog";
+import { findItems, getItem } from "@/lib/items";
+import { findCategory } from "@/lib/item-types";
 import {
   findListings,
   formatRs,
@@ -17,14 +19,15 @@ import {
   type Listing,
 } from "@/lib/listings";
 import { absoluteUrl, breadcrumbJsonLd, listingJsonLd } from "@/utils/seo";
+import { ogImage } from "@/lib/og";
 import { settingsData } from "@/settings";
 
 export const revalidate = 600;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
-  const { items } = await findListings({ limit: 60 });
-  return items.map((l) => {
+  const [vehicles, things] = await Promise.all([findListings({ limit: 60 }), findItems({ limit: 60 })]);
+  return [...vehicles.items, ...things.items].map((l) => {
     const [, category, district, listing] = l.url.split("/");
     return { category, district, listing };
   });
@@ -35,7 +38,14 @@ type Params = { params: Promise<{ category: string; district: string; listing: s
 async function load(params: Params["params"]) {
   const p = await params;
   const id = listingIdFromSlug(p.listing);
-  const listing = id ? await getListing(id) : null;
+  if (!id) return { p, listing: null };
+  // The URL's category says which table to look in first; if the ad moved
+  // between kinds, the other table still finds it and we redirect.
+  const category = await findCategory(p.category);
+  const listing =
+    category?.kind === "item"
+      ? ((await getItem(id)) ?? (await getListing(id)))
+      : ((await getListing(id)) ?? (await getItem(id)));
   return { p, listing };
 }
 
@@ -44,17 +54,24 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!l) return { title: "Listing not found", robots: { index: false } };
 
   const title = `${l.title} for Rent in ${l.districtName}${l.dailyRate ? ` — ${formatRs(l.dailyRate)}/day` : ""}`;
-  const description = `Rent this ${l.title} in ${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}. ${
-    l.withDriver ? "Available with a driver." : "Self-drive."
-  }${l.seats ? ` ${l.seats} seats.` : ""}${l.fuel ? ` ${l.fuel}.` : ""} Call or WhatsApp the owner directly — no booking fee.`;
-  const image = l.images[0];
+  const description =
+    l.kind === "item"
+      ? `${l.category.noun} for rent in ${l.town ? `${l.town}, ` : ""}${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}.${
+          l.delivery ? " Delivery available." : ""
+        } Call or WhatsApp the owner directly — no booking fee.`
+      : `Rent this ${l.title} in ${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}. ${
+          l.withDriver ? "Available with a driver." : "Self-drive."
+        }${l.seats ? ` ${l.seats} seats.` : ""}${l.fuel ? ` ${l.fuel}.` : ""} Call or WhatsApp the owner directly — no booking fee.`;
+  // Generated 1200×630 JPEG of the ad's own photo + title + price: WhatsApp
+  // and Facebook won't preview the raw WebP photos reliably.
+  const images = ogImage(`/og/l/${l.id}`, `${l.title} for rent in ${l.districtName}`);
 
   return {
     title,
     description,
     alternates: { canonical: l.url },
-    openGraph: { title, description, url: l.url, images: image ? [{ url: image }] : undefined },
-    twitter: { card: "summary_large_image", title, description, images: image ? [image] : undefined },
+    openGraph: { title, description, url: l.url, type: "website", images },
+    twitter: { card: "summary_large_image", title, description, images: images.map((i) => i.url) },
   };
 }
 
@@ -65,10 +82,13 @@ export default async function ListingRoute({ params }: Params) {
   // Titles and districts can change; the id in the slug is what counts.
   if (`/${p.category}/${p.district}/${p.listing}` !== l.url) permanentRedirect(l.url);
 
+  const isItem = l.kind === "item";
+  const find = isItem ? findItems : findListings;
   const [owner, similar] = await Promise.all([
     getOwnerContact(l),
-    l.district ? findListings({ category: l.category, district: l.district, limit: 5 }) : findListings({ category: l.category, limit: 5 }),
+    l.district ? find({ category: l.category, district: l.district, limit: 5 }) : find({ category: l.category, limit: 5 }),
   ]);
+  const section = getSection(l.category.section);
   const more = similar.items.filter((x) => x.id !== l.id).slice(0, 4);
 
   const wa = toWhatsAppNumber(owner.whatsapp);
@@ -79,10 +99,12 @@ export default async function ListingRoute({ params }: Params) {
     l.dailyRate && { label: "Day", unit: "day", value: l.dailyRate },
     l.weeklyRate && { label: "Week", unit: "week", value: l.weeklyRate },
     l.monthlyRate && { label: "Month", unit: "month", value: l.monthlyRate },
+    l.eventRate && { label: "Event", unit: "event", value: l.eventRate },
   ].filter(Boolean) as { label: string; unit: string; value: number }[];
 
   const trail = [
     { name: "Home", path: "/" },
+    ...(section ? [{ name: section.name, path: `/${section.slug}` }] : []),
     { name: `${l.category.plural} for rent`, path: `/${l.category.slug}` },
     ...(l.district ? [{ name: l.district.name, path: cityPath(l.category, l.district) }] : []),
     { name: l.title, path: l.url },
@@ -117,7 +139,9 @@ export default async function ListingRoute({ params }: Params) {
                 <span className="sr-only"> for rent in {l.districtName}</span>
               </h1>
               <p className="text-[15px] text-ink-2">
-                {l.withDriver ? "Available with a driver" : "Self-drive"} · {l.districtName}
+                {isItem
+                  ? [l.delivery ? "Delivery available" : "Pick up from owner", l.town, l.districtName].filter(Boolean).join(" · ")
+                  : `${l.withDriver ? "Available with a driver" : "Self-drive"} · ${l.districtName}`}
               </p>
             </div>
 
@@ -137,7 +161,7 @@ export default async function ListingRoute({ params }: Params) {
                         <Icon name="check" size={14} stroke={2.6} className="text-[#1faa53]" /> Phone verified
                       </>
                     ) : (
-                      "Vehicle owner"
+                      isItem ? "Owner" : "Vehicle owner"
                     )}
                   </span>
                 </div>
@@ -151,20 +175,22 @@ export default async function ListingRoute({ params }: Params) {
                     <a href={`https://wa.me/${wa}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp">
                       <WhatsAppIcon size={18} /> WhatsApp
                     </a>
-                  ) : (
+                  ) : isItem ? null : (
                     <Link href={`/request?listing=${l.id}`} className="btn btn-quiet">Request</Link>
                   )}
                 </div>
               ) : (
-                <Link href={`/request?listing=${l.id}`} className="btn btn-primary">Request this vehicle</Link>
+                <Link href={isItem ? "/contact" : `/request?listing=${l.id}`} className="btn btn-primary">
+                  {isItem ? "Contact us about this ad" : "Request this vehicle"}
+                </Link>
               )}
-              {owner.phone && (
+              {owner.phone && !isItem && (
                 <Link href={`/request?listing=${l.id}`} className="btn btn-quiet w-full">
                   <Icon name="calendar" size={18} stroke={2} /> Send a booking request
                 </Link>
               )}
               <p className="text-[12px] leading-relaxed text-ink-2">
-                You deal with the owner directly. Never pay before seeing the vehicle.
+                You deal with the owner directly. Never pay before seeing the {isItem ? "item" : "vehicle"}.
               </p>
             </div>
           </div>
@@ -173,7 +199,7 @@ export default async function ListingRoute({ params }: Params) {
         {/* ─── Details ─── */}
         <div className="mt-12 grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
           <div className="flex flex-col gap-10">
-            <Specs l={l} />
+            {isItem ? <ItemSpecs l={l} /> : <Specs l={l} />}
 
             {l.description && (
               <section className="flex flex-col gap-3">
@@ -203,11 +229,18 @@ export default async function ListingRoute({ params }: Params) {
             <section className="card flex flex-col gap-4 p-6">
               <h2 className="text-[17px] font-semibold">Good to know</h2>
               <ul className="flex flex-col gap-3.5">
-                {[
-                  { icon: "shield", t: "Bring your NIC or passport and driving licence to pickup." },
-                  { icon: "info", t: "Any deposit is agreed with and paid to the owner." },
-                  { icon: "chat", t: "Confirm dates, mileage limits and extra-km rates before you go." },
-                ].map((x) => (
+                {(isItem
+                  ? [
+                      { icon: "shield", t: "Check the item works before you take it, and take photos." },
+                      { icon: "info", t: "Any deposit is agreed with and paid to the owner." },
+                      { icon: "chat", t: "Confirm dates, delivery charge and return time on WhatsApp." },
+                    ]
+                  : [
+                      { icon: "shield", t: "Bring your NIC or passport and driving licence to pickup." },
+                      { icon: "info", t: "Any deposit is agreed with and paid to the owner." },
+                      { icon: "chat", t: "Confirm dates, mileage limits and extra-km rates before you go." },
+                    ]
+                ).map((x) => (
                   <li key={x.t} className="flex gap-3 text-[15px] leading-snug text-ink-2">
                     <Icon name={x.icon} size={20} className="mt-px shrink-0 text-accent" />
                     {x.t}
@@ -272,7 +305,7 @@ export default async function ListingRoute({ params }: Params) {
               )}
             </>
           ) : (
-            <Link href={`/request?listing=${l.id}`} className="btn btn-primary">Request</Link>
+            <Link href={isItem ? "/contact" : `/request?listing=${l.id}`} className="btn btn-primary">{isItem ? "Contact" : "Request"}</Link>
           )}
         </div>
       </div>
@@ -292,6 +325,27 @@ function Specs({ l }: { l: Listing }) {
 
   return (
     <section aria-label="Specifications" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {specs.map((s) => (
+        <div key={s.label} className="card flex flex-col gap-2 p-4">
+          <Icon name={s.icon} size={22} className="text-accent" />
+          <span className="text-[12px] font-medium text-ink-2">{s.label}</span>
+          <span className="text-[16px] font-semibold tracking-[-0.01em]">{s.value}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ItemSpecs({ l }: { l: Listing }) {
+  const specs = [
+    { icon: l.category.icon, label: "Item", value: l.category.noun },
+    l.quantity && l.quantity > 1 && { icon: "grid", label: "Available", value: `${l.quantity} units` },
+    { icon: "truck", label: "Delivery", value: l.delivery ? "Available" : "Pick up" },
+    { icon: "pin", label: "Area", value: l.town || l.districtName },
+  ].filter(Boolean) as { icon: string; label: string; value: string }[];
+
+  return (
+    <section aria-label="Details" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {specs.map((s) => (
         <div key={s.label} className="card flex flex-col gap-2 p-4">
           <Icon name={s.icon} size={22} className="text-accent" />
