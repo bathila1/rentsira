@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { Alert, Field, Spinner, Turnstile } from "./forms";
+import { Alert, Field, Spinner, Turnstile, revealFirstError } from "./forms";
 import { profileSchema } from "@/lib/validation";
 
 /** Only same-site paths; blocks //evil.com and https://evil.com. */
@@ -77,6 +77,19 @@ function PasswordInput({
   );
 }
 
+/** "New to renta.lk? Create a free account" — swaps tabs, keeps ?next. */
+function SwitchAccount({ to, next }: { to: "login" | "register"; next: string }) {
+  const qs = next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : "";
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <p className="text-center text-[14px] text-ink-2">{to === "register" ? "New to renta.lk?" : "Already have an account?"}</p>
+      <Link href={`/${to}${qs}`} replace className="btn btn-quiet w-full">
+        {to === "register" ? "Create a free account" : "Sign in instead"}
+      </Link>
+    </div>
+  );
+}
+
 function Divider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 text-[12px] text-ink-2">
@@ -116,6 +129,7 @@ export function LoginForm() {
             // One message for every failure, so the form can't be used to
             // discover which emails have accounts.
             setError("Email or password is incorrect.");
+            revealFirstError();
             setBusy(false);
             return;
           }
@@ -138,6 +152,7 @@ export function LoginForm() {
           {busy && <Spinner />} Sign in
         </button>
       </form>
+      <SwitchAccount to="register" next={next} />
     </div>
   );
 }
@@ -158,7 +173,7 @@ export function RegisterForm() {
       <GoogleButton next={next} />
       <Divider label="or" />
       <form
-        className="flex flex-col gap-4"
+        noValidate className="flex flex-col gap-4"
         onSubmit={async (e) => {
           e.preventDefault();
           setError("");
@@ -169,7 +184,10 @@ export function RegisterForm() {
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "Enter a valid email";
           if (form.password.length < 8) errs.password = "Use at least 8 characters";
           setErrors(errs);
-          if (Object.keys(errs).length || !parsed.success) return;
+          if (Object.keys(errs).length || !parsed.success) {
+            revealFirstError();
+            return;
+          }
 
           setBusy(true);
           const supabase = createClient();
@@ -184,6 +202,7 @@ export function RegisterForm() {
           });
           if (fnError) {
             setError("We couldn’t create that account. If you already have one, sign in instead.");
+            revealFirstError();
             setBusy(false);
             return;
           }
@@ -220,6 +239,7 @@ export function RegisterForm() {
           By continuing you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
         </p>
       </form>
+      <SwitchAccount to="login" next={next} />
     </div>
   );
 }

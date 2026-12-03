@@ -20,12 +20,35 @@ export function Field({
       <span className="text-[13px] font-medium text-ink-2">{label}</span>
       {children}
       {error ? (
-        <span role="alert" className="text-[13px] font-medium text-accent-ink">{error}</span>
+        <span role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{error}</span>
       ) : hint ? (
         <span className="text-[12px] text-ink-2">{hint}</span>
       ) : null}
     </label>
   );
+}
+
+/**
+ * After a failed submit: bring the first field with an error to the middle of
+ * the screen and put the cursor in it (or the first message, if it has no
+ * input). Runs after React has painted the error messages.
+ */
+export function revealFirstError(root?: HTMLElement | null) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const scope: ParentNode = root ?? document;
+      const msg = scope.querySelector<HTMLElement>("[data-field-error]") ?? scope.querySelector<HTMLElement>("[role=alert]");
+      if (!msg) return;
+      const field = msg.closest("label, section, fieldset")?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea");
+      (field ?? msg).scrollIntoView({ behavior: "smooth", block: "center" });
+      field?.focus({ preventScroll: true });
+    }),
+  );
+}
+
+/** Steps and page changes: always land at the very top, never half-way. */
+export function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 export function Alert({ tone = "error", children }: { tone?: "error" | "success" | "info"; children: React.ReactNode }) {

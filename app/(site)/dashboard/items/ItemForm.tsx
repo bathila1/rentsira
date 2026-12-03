@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
-import { Alert, Field, Segmented, Spinner, compressImage } from "@/components/site/forms";
+import { Alert, Field, Segmented, Spinner, compressImage, revealFirstError, scrollToTop } from "@/components/site/forms";
 import FormSteps from "@/components/site/FormSteps";
 import { DISTRICTS, ITEM_CATEGORIES, SECTIONS } from "@/lib/catalog";
 import { fieldErrors, itemSchema, type ItemInput } from "@/lib/validation";
@@ -74,7 +74,7 @@ export default function ItemForm({
   const [uploading, setUploading] = useState(0);
   const [saving, start] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
-  const top = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const set = <K extends keyof ItemFormState>(k: K, v: ItemFormState[K]) => setF((p) => ({ ...p, [k]: v }));
   const input = (k: keyof ItemFormState) => ({
@@ -130,11 +130,16 @@ export default function ItemForm({
     setErrors(errs);
     if (Object.keys(errs).length) {
       setError("Check the highlighted fields.");
+      revealFirstError(formRef.current);
       return;
     }
     setError("");
-    setStep((s) => s + 1);
-    top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    goTo(step + 1);
+  }
+
+  function goTo(s: number) {
+    setStep(s);
+    scrollToTop();
   }
 
   function submit(e: React.FormEvent) {
@@ -147,6 +152,7 @@ export default function ItemForm({
       setError("Check the highlighted fields.");
       const bad = STEP_FIELDS.findIndex((fs) => fs.some((k) => all[k]));
       if (bad >= 0) setStep(bad);
+      revealFirstError(formRef.current);
       return;
     }
     setErrors({});
@@ -157,6 +163,7 @@ export default function ItemForm({
         if (!p.ok) {
           setError(p.error);
           if (p.fields) setErrors(p.fields);
+          revealFirstError(formRef.current);
           return;
         }
       }
@@ -164,6 +171,7 @@ export default function ItemForm({
       if (!r.ok) {
         setError(r.error);
         if (r.fields) setErrors(r.fields);
+        revealFirstError(formRef.current);
         return;
       }
       router.push(`/dashboard/listings?posted=${r.data?.pending ? "review" : "live"}`);
@@ -172,10 +180,14 @@ export default function ItemForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
-      <div ref={top} className="scroll-mt-24" />
+    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-6" noValidate>
 
-      <FormSteps step={step} onGoTo={setStep} />
+      <FormSteps
+        step={step}
+        onGoTo={goTo}
+        onBack={() => (step > 0 ? goTo(step - 1) : router.back())}
+        onNext={step < 2 ? () => formRef.current?.requestSubmit() : undefined}
+      />
 
       {error && <Alert>{error}</Alert>}
 
@@ -236,7 +248,7 @@ export default function ItemForm({
                 ))}
               </div>
             )}
-            {errors.section && <p role="alert" className="text-[13px] font-medium text-accent-ink">{errors.section}</p>}
+            {errors.section && <p role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{errors.section}</p>}
 
             {f.section && (
               <div className="flex flex-col gap-3 border-t border-line pt-4">
@@ -270,7 +282,7 @@ export default function ItemForm({
                     <input {...input("new_type")} autoFocus maxLength={40} placeholder="e.g. Inflatable bouncer" className="field" />
                   </Field>
                 )}
-                {errors.type_slug && <p role="alert" className="text-[13px] font-medium text-accent-ink">{errors.type_slug}</p>}
+                {errors.type_slug && <p role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{errors.type_slug}</p>}
               </div>
             )}
           </section>
@@ -308,7 +320,7 @@ export default function ItemForm({
               )}
             </div>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
-            {errors.image_urls && <p role="alert" className="text-[13px] font-medium text-accent-ink">{errors.image_urls}</p>}
+            {errors.image_urls && <p role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{errors.image_urls}</p>}
           </section>
         </>
       )}
@@ -371,7 +383,7 @@ export default function ItemForm({
 
       <div className="sticky bottom-0 z-30 -mx-5 flex items-center justify-between gap-3 border-t border-line-strong bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(0,0,0,0.08)] sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:pb-3">
         {step > 0 ? (
-          <button type="button" onClick={() => setStep((s) => s - 1)} className="btn btn-quiet">
+          <button type="button" onClick={() => goTo(step - 1)} className="btn btn-quiet">
             <Icon name="chevronLeft" size={16} stroke={2.4} /> Back
           </button>
         ) : (

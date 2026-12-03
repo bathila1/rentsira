@@ -32,8 +32,10 @@ export default function NavProgress() {
       // Never get stuck if a navigation is cancelled.
       setTimeout(() => setFrom((f) => (f === current ? null : f)), 12000);
     }
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    // Bubble phase (not capture), so links that cancel their own navigation
+    // (empty-section popup, "Post ad" hint) are seen as defaultPrevented.
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, []);
 
   if (!loading) return null;

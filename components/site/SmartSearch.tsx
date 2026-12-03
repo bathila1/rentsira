@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Icon from "./Icon";
 import LoadingOverlay from "./LoadingOverlay";
 import { useNearMe } from "./useNearMe";
@@ -41,6 +41,10 @@ export default function SmartSearch({
   filters?: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  // Refining a search replaces the history entry, so Back leaves search
+  // instead of stepping through every filter change.
+  const go = (url: string) => (pathname === "/search" ? router.replace(url) : router.push(url));
   const [q, setQ] = useState("");
   const [district, setDistrict] = useState(initialDistrict);
   const [busy, setBusy] = useState(false);
@@ -73,7 +77,7 @@ export default function SmartSearch({
       });
       const data = (await res.json().catch(() => null)) as { url?: string } | null;
       if (res.ok && data?.url && data.url.startsWith("/")) {
-        startNav(() => router.push(data.url!));
+        startNav(() => go(data.url!));
         return;
       }
     } catch {
@@ -85,7 +89,7 @@ export default function SmartSearch({
     if (query) params.set("q", query);
     if (district) params.set("district", district);
     if (section) params.set("section", section);
-    startNav(() => router.push(`/search?${params.toString()}`));
+    startNav(() => go(`/search?${params.toString()}`));
   }
 
   const big = size === "lg";

@@ -3,6 +3,9 @@ import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import SmartSearch from "@/components/site/SmartSearch";
 import RotatingWord from "@/components/site/RotatingWord";
+import HubCards from "@/components/site/HubCards";
+import FreeBanner from "@/components/site/FreeBanner";
+import SriLankaFlag from "@/components/site/SriLankaFlag";
 import SeoLinks from "@/components/site/SeoLinks";
 import JsonLd from "@/components/JsonLd";
 import { SECTIONS } from "@/lib/catalog";
@@ -11,7 +14,6 @@ import { getApprovedItemTypes } from "@/lib/item-types";
 import { absoluteUrl } from "@/utils/seo";
 import { sectionImage } from "@/lib/images";
 import { ogImage } from "@/lib/og";
-import Image from "next/image";
 
 // Rebuilt in the background at most every 10 minutes.
 export const revalidate = 600;
@@ -41,7 +43,8 @@ export default async function HubPage() {
 
   return (
     <>
-      <section className="wrap pt-6 sm:pt-14 lg:pt-16">
+      <section className="wrap pt-4 sm:pt-10 lg:pt-12">
+        <FreeBanner />
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
           <h1 className="display">
             <span className="sr-only">Rent anything in Sri Lanka — vehicles, camping gear, BBQ machines, speakers, cameras and more</span>
@@ -49,7 +52,10 @@ export default async function HubPage() {
               <span className="whitespace-nowrap">
                 Rent <RotatingWord words={ROTATING} className="text-accent" />
               </span>
-              <span className="block text-ink-2">in Sri Lanka.</span>
+              <span className="flex items-center justify-center gap-3 text-ink-2">
+                in Sri Lanka.
+                <SriLankaFlag className="h-[0.62em] w-auto shrink-0 rounded-[4px] shadow-[var(--shadow-card)]" />
+              </span>
             </span>
           </h1>
           {/* <p className="lede max-w-md">From local owners. Call or WhatsApp them directly — no booking fees.</p> */}
@@ -62,40 +68,16 @@ export default async function HubPage() {
 
       {/* ─── Sections: the cards ─── */}
       <section id="categories" aria-label="What do you want to rent?" className="wrap mt-6 scroll-mt-20 sm:mt-10">
-        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
-          {SECTIONS.map((s, i) => {
-            const n = sectionCount(inventory, s.slug);
-            const img = sectionImage(s.slug);
-            return (
-              <li key={s.slug}>
-                <Link
-                  href={`/${s.slug}`}
-                  className="card group flex h-full items-center gap-3 p-3.5 transition duration-300 hover:-translate-y-0.5 sm:flex-col sm:items-start sm:gap-4 sm:p-5"
-                >
-                  {img ? (
-                    <span className="relative size-11 shrink-0 overflow-hidden rounded-2xl transition group-hover:scale-105 sm:size-16">
-                      <Image src={img} alt="" fill sizes="64px" priority={i < 4} className="object-cover" />
-                    </span>
-                  ) : (
-                    <span
-                      className="flex size-11 shrink-0 items-center justify-center rounded-2xl transition group-hover:scale-105 sm:size-12"
-                      style={{ background: `rgb(${s.tint} / 0.12)`, color: `color-mix(in srgb, rgb(${s.tint}) 78%, var(--ink))` }}
-                    >
-                      <Icon name={s.icon} size={24} stroke={1.8} />
-                    </span>
-                  )}
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[15px] leading-tight font-semibold tracking-[-0.015em] text-ink sm:text-[17px]">{s.name}</span>
-                    <span className="truncate text-[12px] text-ink-2 sm:text-[13px] sm:whitespace-normal">
-                      {n > 0 ? `${n} listed · ` : ""}
-                      {s.examples}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <HubCards
+          cards={SECTIONS.map((s) => ({
+            slug: s.slug,
+            name: s.name,
+            icon: s.icon,
+            tint: s.tint,
+            image: sectionImage(s.slug),
+            count: sectionCount(inventory, s.slug),
+          }))}
+        />
       </section>
 
       {/* ─── Owners ─── */}

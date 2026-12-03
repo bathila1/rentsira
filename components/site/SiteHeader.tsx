@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Icon from "./Icon";
 import BackButton from "./BackButton";
+import PostAdLink from "./PostAdLink";
 import { SECTIONS } from "@/lib/catalog";
 
 export function Logo({ className = "" }: { className?: string }) {
@@ -52,9 +53,9 @@ export default function SiteHeader() {
           <Link href="/dashboard" aria-label="Your account" className="icon-btn hidden md:inline-flex">
             <Icon name="user" size={18} stroke={2} />
           </Link>
-          <Link href="/get-started" className="btn btn-primary btn-sm hidden md:inline-flex">
+          <PostAdLink href="/get-started" className="btn btn-primary btn-sm hidden md:inline-flex">
             Post a free ad
-          </Link>
+          </PostAdLink>
         </div>
       </div>
     </header>

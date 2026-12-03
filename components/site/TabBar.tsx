@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "./Icon";
 import LoadingOverlay from "./LoadingOverlay";
+import PostAdLink from "./PostAdLink";
 import { useNearMe } from "./useNearMe";
 
 /** Listing pages carry their own Call / WhatsApp bar in this spot. */
@@ -43,12 +44,12 @@ export default function TabBar() {
           <Icon name="near" size={22} stroke={1.9} />
           Near me
         </button>
-        <Link href="/get-started" aria-label="Post a free ad" className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink">
+        <PostAdLink href="/get-started" aria-label="Post a free ad" className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink">
           <span className="flex size-10 items-center justify-center rounded-full bg-accent text-white shadow-[0_4px_14px_-4px_rgb(225_29_42/0.7)] transition active:scale-95">
             <Icon name="plus" size={22} stroke={2.6} />
           </span>
           Post ad
-        </Link>
+        </PostAdLink>
         {rest.map((t) => (
           <Tab key={t.href} {...t} active={t.match(pathname)} />
         ))}

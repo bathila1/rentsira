@@ -127,9 +127,9 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
 
       {/* Minimal filters: scope chips, plus the driver toggle for vehicles. */}
       <nav aria-label="Filter by section" className="rail rail-wrap mt-4">
-        <Link href={scopeHref(null)} className={`chip ${!section ? "chip-active" : ""}`}>All</Link>
+        <Link replace scroll={false} href={scopeHref(null)} className={`chip ${!section ? "chip-active" : ""}`}>All</Link>
         {SECTIONS.map((s) => (
-          <Link key={s.slug} href={scopeHref(s.slug)} className={`chip ${section?.slug === s.slug && !category ? "chip-active" : ""}`}>
+          <Link replace scroll={false} key={s.slug} href={scopeHref(s.slug)} className={`chip ${section?.slug === s.slug && !category ? "chip-active" : ""}`}>
             <Icon name={s.icon} size={15} /> {s.name}
           </Link>
         ))}
@@ -148,6 +148,8 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
         )}
         {(!section || section.slug === "vehicles") && (
           <Link
+            replace
+            scroll={false}
             href={(() => {
               const p = new URL(pageHref(1), "http://x").searchParams;
               if (withDriver) p.delete("driver");

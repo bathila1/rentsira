@@ -5,6 +5,7 @@ import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import TabBar from "@/components/site/TabBar";
+import FooterGate from "@/components/site/FooterGate";
 import NavProgress from "@/components/site/NavProgress";
 import { Suspense } from "react";
 import { ogImage } from "@/lib/og";
@@ -72,7 +73,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         <SiteHeader />
         <main id="main">{children}</main>
-        <SiteFooter />
+        <FooterGate>
+          <SiteFooter />
+        </FooterGate>
         <TabBar />
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       </body>

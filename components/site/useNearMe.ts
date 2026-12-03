@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 /**
  * "Near me" without leaving the page: ask for location, then load the
@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
  */
 export function useNearMe(section = "") {
   const router = useRouter();
+  const pathname = usePathname();
   const [locating, setLocating] = useState(false);
   const [navigating, start] = useTransition();
   const [error, setError] = useState("");
@@ -24,7 +25,8 @@ export function useNearMe(section = "") {
         const params = new URLSearchParams({ near: `${p.coords.latitude.toFixed(2)},${p.coords.longitude.toFixed(2)}` });
         if (section) params.set("section", section);
         setLocating(false);
-        start(() => router.push(`/search?${params.toString()}`));
+        const url = `/search?${params.toString()}`;
+        start(() => (pathname === "/search" || pathname === "/near" ? router.replace(url) : router.push(url)));
       },
       (err) => {
         setLocating(false);

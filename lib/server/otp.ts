@@ -3,6 +3,10 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { createServiceClient } from "./supabase";
 import { rateLimit, tooManyMessage } from "./ratelimit";
 import { sendSms } from "./sms";
+import { settingsData } from "@/settings";
+
+/** "+94764790033" → "076 479 0033" for messages people read. */
+const SUPPORT_WA = settingsData.SupportWhatsappNumber.replace(/^\+94/, "0").replace(/^(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3");
 
 /**
  * One-time codes sent by SMS.
@@ -55,7 +59,16 @@ export async function issueOtp(opts: {
   }
 
   const sent = await sendSms(phone, `${code} is your renta.lk verification code. It expires in ${TTL_MINUTES} minutes. Never share it.`);
-  if (!sent) return { ok: false, error: "We couldn’t send the SMS. Check the number and try again." };
+  if (!sent.ok) {
+    // The code was never delivered: don't leave it usable.
+    await db.from("otp_codes").delete().eq("phone", phone).eq("purpose", purpose).is("consumed_at", null);
+    const messages = {
+      not_configured: `Text messages aren’t switched on yet, so we can’t send your code. WhatsApp us on ${SUPPORT_WA} and we’ll verify your number for you.`,
+      rejected: `Our SMS service couldn’t deliver the code right now. Please try again in a few minutes, or WhatsApp us on ${SUPPORT_WA}.`,
+      unreachable: "We couldn’t reach our SMS service. Check your internet connection and try again.",
+    } as const;
+    return { ok: false, error: messages[sent.reason] };
+  }
   return { ok: true };
 }
 

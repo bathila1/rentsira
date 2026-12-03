@@ -2,10 +2,17 @@ import "server-only";
 
 /**
  * SMS through SMSLenz (https://smslenz.lk/developers/api).
- * Needs SMSLENZ_USER_ID, SMSLENZ_API_KEY and SMSLENZ_SENDER_ID.
+ * Needs SMSLENZ_UID (or SMSLENZ_USER_ID), SMSLENZ_API_KEY and SMSLENZ_SENDER_ID.
+ *
+ * Returns *why* a send failed, so the person sees a message that matches the
+ * real problem (and the logs say exactly what to fix).
  */
-export async function sendSms(phone07: string, message: string): Promise<boolean> {
-  const userId = process.env.SMSLENZ_USER_ID;
+export type SmsResult =
+  | { ok: true }
+  | { ok: false; reason: "not_configured" | "rejected" | "unreachable" };
+
+export async function sendSms(phone07: string, message: string): Promise<SmsResult> {
+  const userId = process.env.SMSLENZ_UID || process.env.SMSLENZ_USER_ID;
   const apiKey = process.env.SMSLENZ_API_KEY;
   const senderId = process.env.SMSLENZ_SENDER_ID;
   const contact = `+94${phone07.replace(/^0/, "")}`;
@@ -15,10 +22,11 @@ export async function sendSms(phone07: string, message: string): Promise<boolean
       // Local development without SMS credentials: show the message in the
       // server console so flows can be tested. Never happens in production.
       console.info(`[sms:dev] to ${contact}: ${message}`);
-      return true;
+      return { ok: true };
     }
-    console.error("SMS is not configured (SMSLENZ_USER_ID / SMSLENZ_API_KEY / SMSLENZ_SENDER_ID).");
-    return false;
+    const missing = [!userId && "SMSLENZ_UID", !apiKey && "SMSLENZ_API_KEY", !senderId && "SMSLENZ_SENDER_ID"].filter(Boolean);
+    console.error(`SMS is not configured — missing ${missing.join(", ")} in the server environment.`);
+    return { ok: false, reason: "not_configured" };
   }
 
   try {
@@ -27,15 +35,17 @@ export async function sendSms(phone07: string, message: string): Promise<boolean
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ user_id: userId, api_key: apiKey, sender_id: senderId, contact, message }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
-    const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+    const data = (await res.json().catch(() => null)) as { success?: boolean; message?: string } | null;
     if (!res.ok || !data?.success) {
-      console.error("SMS send failed:", res.status);
-      return false;
+      // e.g. low balance or an unapproved sender ID — logged for the admin.
+      console.error("SMS rejected by SMSLenz:", res.status, String(data?.message ?? "").slice(0, 200));
+      return { ok: false, reason: "rejected" };
     }
-    return true;
+    return { ok: true };
   } catch (err) {
-    console.error("SMS send error:", (err as Error).message);
-    return false;
+    console.error("SMS provider unreachable:", (err as Error).message);
+    return { ok: false, reason: "unreachable" };
   }
 }

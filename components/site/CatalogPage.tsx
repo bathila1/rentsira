@@ -94,7 +94,7 @@ export default async function CatalogPage({
         {/* District chips: the crawl path between city pages */}
         <div className="rail rail-wrap mt-3" role="list" aria-label="Choose a district">
           <NearMeChip section={category.section} />
-          <Link role="listitem" href={`/${category.slug}`} className={`chip ${district ? "" : "chip-active"}`}>
+          <Link role="listitem" replace href={`/${category.slug}`} className={`chip ${district ? "" : "chip-active"}`}>
             All districts
           </Link>
           {district && (
@@ -103,7 +103,7 @@ export default async function CatalogPage({
             </span>
           )}
           {cities.map((d) => (
-            <Link role="listitem" key={d.slug} href={cityPath(category, d)} className="chip">
+            <Link role="listitem" replace key={d.slug} href={cityPath(category, d)} className="chip">
               {d.name}
             </Link>
           ))}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
 import FormSteps from "@/components/site/FormSteps";
-import { Alert, Field, Segmented, Spinner, compressImage } from "@/components/site/forms";
+import { Alert, Field, Segmented, Spinner, compressImage, revealFirstError, scrollToTop } from "@/components/site/forms";
 import { DISTRICTS } from "@/lib/catalog";
 import { FUEL_TYPES, VEHICLE_TYPES, listingSchema, fieldErrors, type ListingInput } from "@/lib/validation";
 import { saveListing, updateProfile, uploadPhoto } from "./actions";
@@ -61,7 +61,7 @@ export default function ListingForm({
   const [uploading, setUploading] = useState(0);
   const [saving, start] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
-  const top = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((p) => ({ ...p, [k]: v }));
   const input = (k: keyof FormState) => ({
@@ -104,7 +104,7 @@ export default function ListingForm({
 
   function goTo(s: number) {
     setStep(s);
-    top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollToTop();
   }
 
   function next() {
@@ -114,6 +114,7 @@ export default function ListingForm({
     setErrors(mine);
     if (Object.keys(mine).length) {
       setError("Check the highlighted fields.");
+      revealFirstError(formRef.current);
       return;
     }
     setError("");
@@ -129,7 +130,8 @@ export default function ListingForm({
       setErrors(all);
       setError("Check the highlighted fields.");
       const bad = STEP_FIELDS.findIndex((fs) => fs.some((k) => all[k]));
-      if (bad >= 0) goTo(bad);
+      if (bad >= 0) setStep(bad);
+      revealFirstError(formRef.current);
       return;
     }
     setErrors({});
@@ -140,6 +142,7 @@ export default function ListingForm({
         if (!p.ok) {
           setError(p.error);
           if (p.fields) setErrors(p.fields);
+          revealFirstError(formRef.current);
           return;
         }
       }
@@ -147,6 +150,7 @@ export default function ListingForm({
       if (!r.ok) {
         setError(r.error);
         if (r.fields) setErrors(r.fields);
+        revealFirstError(formRef.current);
         return;
       }
       router.push(`/dashboard/listings?posted=${r.data?.pending ? "review" : "live"}`);
@@ -155,9 +159,13 @@ export default function ListingForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
-      <div ref={top} className="scroll-mt-24" />
-      <FormSteps step={step} onGoTo={goTo} />
+    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-6" noValidate>
+      <FormSteps
+        step={step}
+        onGoTo={goTo}
+        onBack={() => (step > 0 ? goTo(step - 1) : router.back())}
+        onNext={step < 2 ? () => formRef.current?.requestSubmit() : undefined}
+      />
       {error && <Alert>{error}</Alert>}
 
       {/* ─── Step 1: what ─── */}
@@ -213,7 +221,7 @@ export default function ListingForm({
               )}
             </div>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
-            {errors.image_urls && <p role="alert" className="text-[13px] font-medium text-accent-ink">{errors.image_urls}</p>}
+            {errors.image_urls && <p role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{errors.image_urls}</p>}
           </section>
         </>
       )}
