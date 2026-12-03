@@ -214,7 +214,7 @@ export default async function ListingRoute({ params }: Params) {
                 <div className="overflow-hidden rounded-[24px] bg-sunken">
                   <iframe
                     title={`Approximate location of the ${l.title}`}
-                    src={`https://maps.google.com/maps?q=${l.lat},${l.lng}&z=13&output=embed`}
+                    src={`https://maps.google.com/maps?q=${l.lat.toFixed(3)},${l.lng.toFixed(3)}&z=14&output=embed`}
                     className="block h-64 w-full border-0"
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"

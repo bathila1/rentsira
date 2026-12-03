@@ -1,6 +1,9 @@
 import Link from "next/link";
 import Icon from "./Icon";
 import SmartSearch from "./SmartSearch";
+import Pagination from "./Pagination";
+
+const PAGE_SIZE = 24;
 import NearMeChip from "./NearMeChip";
 import ListingCard from "./ListingCard";
 import JsonLd from "@/components/JsonLd";
@@ -29,7 +32,7 @@ export default async function CatalogPage({
 }) {
   const isItem = category.kind === "item";
   const [{ items, total }, inventory, approved] = await Promise.all([
-    isItem ? findItems({ category, district, limit: 36 }) : findListings({ category, district, limit: 36 }),
+    isItem ? findItems({ category, district, limit: PAGE_SIZE }) : findListings({ category, district, limit: PAGE_SIZE }),
     getInventory(),
     getApprovedItemTypes(),
   ]);
@@ -140,16 +143,17 @@ export default async function CatalogPage({
             }
           />
         )}
-        {total > items.length && (
-          <div className="mt-10 flex justify-center">
-            <Link
-              href={`/search?category=${category.slug}${district ? `&district=${district.slug}` : ""}&page=2`}
-              className="btn btn-quiet"
-            >
-              Show more
-            </Link>
-          </div>
-        )}
+        {/* Page 1 is this (cached, indexable) page; later pages are served
+            by /search, one database page of 24 at a time. */}
+        <Pagination
+          page={1}
+          pages={Math.ceil(total / PAGE_SIZE)}
+          href={(n) =>
+            n === 1
+              ? district ? cityPath(category, district) : `/${category.slug}`
+              : `/search?category=${category.slug}${district ? `&district=${district.slug}` : ""}&page=${n}`
+          }
+        />
       </section>
 
       <div className="wrap mt-14">

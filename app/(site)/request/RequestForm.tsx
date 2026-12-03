@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
 import { Alert, Field, OtpInput, Segmented, Spinner, Turnstile, useCountdown } from "@/components/site/forms";
 import { CATEGORIES, DISTRICTS } from "@/lib/catalog";
-import { LICENCE_TYPES, PURPOSES, enquirySchema, fieldErrors, type EnquiryInput } from "@/lib/validation";
+import { LICENCE_TYPES, PURPOSES, enquiryBase, enquiryRuleErrors, stepFieldErrors, type EnquiryInput } from "@/lib/validation";
 import { sendRequestCode, submitRequest } from "./actions";
 
 const STEP1 = ["category", "pickup_date", "pickup_time", "return_date", "return_time", "district", "pickup_location", "passengers", "purpose", "wedding_hours"];
@@ -74,9 +74,9 @@ export default function RequestForm({
     }) as unknown as EnquiryInput;
 
   function next() {
-    const r = enquirySchema.safeParse(payload());
-    const errs = r.success ? {} : fieldErrors(r.error);
-    const mine = Object.fromEntries(Object.entries(errs).filter(([k]) => STEP1.includes(k) || (k === "licence" && !f.with_driver)));
+    // Step 1's fields plus the date and licence rules, checked now — not
+    // discovered at the final submit.
+    const mine = stepFieldErrors(enquiryBase, enquiryRuleErrors, payload() as unknown as Record<string, unknown>, [...STEP1, "licence"]);
     setErrors(mine);
     if (Object.keys(mine).length) return;
     setStep(2);
@@ -192,7 +192,7 @@ export default function RequestForm({
               {f.licence === "Foreign licence only" && (
                 <Alert tone="info">To drive in Sri Lanka you also need an AA Ceylon recognition permit or a temporary Sri Lankan licence. Get one before pickup, or choose “With driver”.</Alert>
               )}
-              {errors.licence && <p role="alert" className="text-[13px] font-medium text-accent-ink">{errors.licence}</p>}
+              {errors.licence && <p role="alert" data-field-error className="text-[13px] font-medium text-accent-ink">{errors.licence}</p>}
             </fieldset>
           )}
 

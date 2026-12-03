@@ -5,7 +5,7 @@ import SmartSearch from "@/components/site/SmartSearch";
 import RotatingWord from "@/components/site/RotatingWord";
 import HubCards from "@/components/site/HubCards";
 import FreeBanner from "@/components/site/FreeBanner";
-import SriLankaFlag from "@/components/site/SriLankaFlag";
+import FlagLK from "@/components/site/FlagLK";
 import SeoLinks from "@/components/site/SeoLinks";
 import JsonLd from "@/components/JsonLd";
 import { SECTIONS } from "@/lib/catalog";
@@ -54,7 +54,7 @@ export default async function HubPage() {
               </span>
               <span className="flex items-center justify-center gap-3 text-ink-2">
                 in Sri Lanka.
-                <SriLankaFlag className="h-[0.62em] w-auto shrink-0 rounded-[4px] shadow-[var(--shadow-card)]" />
+                <FlagLK className="text-[0.8em]" />
               </span>
             </span>
           </h1>

@@ -2,6 +2,9 @@ import Link from "next/link";
 import Icon from "./Icon";
 import ListingCard from "./ListingCard";
 import SmartSearch from "./SmartSearch";
+import Pagination from "./Pagination";
+
+const PAGE_SIZE = 24;
 import SeoLinks from "./SeoLinks";
 import JsonLd from "@/components/JsonLd";
 import { Breadcrumbs, EmptyState, Faq } from "./Blocks";
@@ -20,7 +23,7 @@ export default async function SectionPage({ section }: { section: Section }) {
   const [inventory, approved, { items, total }] = await Promise.all([
     getInventory(),
     getApprovedItemTypes(),
-    findItems({ section: section.slug, limit: 24 }),
+    findItems({ section: section.slug, limit: PAGE_SIZE }),
   ]);
 
   const types = categoriesInSection(section.slug, approved);
@@ -89,7 +92,11 @@ export default async function SectionPage({ section }: { section: Section }) {
               <ListingCard key={l.id} listing={l} priority={i < 3} />
             ))}
           </div>
-        ) : (
+        ) : null}
+        {items.length > 0 && (
+          <Pagination page={1} pages={Math.ceil(total / PAGE_SIZE)} href={(n) => (n === 1 ? `/${section.slug}` : `/search?section=${section.slug}&page=${n}`)} />
+        )}
+        {items.length === 0 && (
           <EmptyState
             title="No ads here yet"
             body={`Own ${section.noun.toLowerCase()}? Post a free ad and get the first calls.`}
@@ -119,7 +126,7 @@ export default async function SectionPage({ section }: { section: Section }) {
       {/* ─── Owners (the empty state already asks, so only when there are ads) ─── */}
       {items.length > 0 && (
         <section className="wrap mt-14">
-          <div className="relative overflow-hidden rounded-[28px] bg-[#111] px-6 py-9 sm:px-10 sm:py-12">
+          <div className="relative overflow-hidden rounded-[28px] bg-[#0f172a] px-6 py-9 sm:px-10 sm:py-12">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-20 -bottom-28 size-[360px] rounded-full blur-3xl"

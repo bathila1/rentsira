@@ -31,7 +31,8 @@ const csp = [
   "font-src 'self' data: https://fonts.gstatic.com",
   // Vehicle photos live in Supabase storage; placehold.co and jsdelivr are used
   // for fallback/OG artwork.
-  "img-src 'self' data: blob: https://*.supabase.co https://placehold.co https://cdn.jsdelivr.net",
+  // tile.openstreetmap.org: map tiles for the location picker (Leaflet).
+  "img-src 'self' data: blob: https://*.supabase.co https://placehold.co https://cdn.jsdelivr.net https://tile.openstreetmap.org",
   // Supabase REST + realtime.
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   // The vehicle detail page embeds a Google Maps preview.

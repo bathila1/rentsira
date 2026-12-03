@@ -4,6 +4,7 @@ import Icon from "@/components/site/Icon";
 import ListingCard from "@/components/site/ListingCard";
 import SmartSearch from "@/components/site/SmartSearch";
 import { EmptyState } from "@/components/site/Blocks";
+import Pagination from "@/components/site/Pagination";
 import { cityPath, distanceKm, getDistrict, getSection, nearestDistrict, parseNear, SECTIONS } from "@/lib/catalog";
 import { findListings, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
@@ -52,6 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   const query = { district, q, maxDailyRate: max || undefined, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
   let items: Listing[] = [];
   let total = 0;
+  let mixedPages: number | null = null;
 
   if (near) {
     // "Near me": the 60 closest ads in scope, by the ad's own pin when it has
@@ -81,13 +83,17 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   } else if (section) {
     ({ items, total } = await findItems({ ...query, section: section.slug }));
   } else {
-    // Everything: vehicles and items side by side, newest first.
-    const [v, i] = await Promise.all([findListings({ ...query, withDriver }), findItems(query)]);
+    // Everything: half a page from each table, so every page is exactly one
+    // page of results (both queries are paged in the database).
+    const half = PAGE_SIZE / 2;
+    const both = { ...query, limit: half, offset: (page - 1) * half };
+    const [v, i] = await Promise.all([findListings({ ...both, withDriver }), findItems(both)]);
     items = [...v.items, ...i.items].sort((a, b) => (a.boosted === b.boosted ? b.createdAt.localeCompare(a.createdAt) : a.boosted ? -1 : 1));
     total = v.total + i.total;
+    mixedPages = Math.max(Math.ceil(v.total / half), Math.ceil(i.total / half), 1);
   }
 
-  const pages = near ? 1 : Math.max(Math.ceil(total / PAGE_SIZE), 1);
+  const pages = near ? 1 : (mixedPages ?? Math.max(Math.ceil(total / PAGE_SIZE), 1));
   const pageHref = (n: number) => {
     const params = new URLSearchParams();
     if (category) params.set("category", category.slug);
@@ -186,13 +192,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
         )}
       </div>
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="mt-12 flex items-center justify-center gap-3">
-          {page > 1 && <Link href={pageHref(page - 1)} className="btn btn-quiet btn-sm">Previous</Link>}
-          <span className="text-[14px] text-ink-2 tabular-nums">Page {page} of {pages}</span>
-          {page < pages && <Link href={pageHref(page + 1)} className="btn btn-quiet btn-sm">Next</Link>}
-        </nav>
-      )}
+      <Pagination page={Math.min(page, pages)} pages={pages} href={pageHref} />
     </div>
   );
 }

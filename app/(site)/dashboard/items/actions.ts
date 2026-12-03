@@ -114,6 +114,12 @@ export async function saveItem(id: string | null, input: ItemInput): Promise<Res
     quantity: v.quantity,
     delivery: v.delivery,
     image_urls: v.image_urls,
+    // Only sent when a pin is set, so posting still works before the
+    // 20261204 migration adds these columns.
+    // When editing they're always sent, so "Remove pin" clears a saved one.
+    ...(id || (v.latitude != null && v.longitude != null)
+      ? { latitude: v.latitude ?? null, longitude: v.longitude ?? null }
+      : {}),
   };
 
   if (id) {

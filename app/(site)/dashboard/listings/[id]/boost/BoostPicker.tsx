@@ -11,6 +11,7 @@ type Product = { code: string; kind: string; name: string; description: string; 
 
 export default function BoostPicker({
   listingId,
+  kind = "vehicle",
   freeBumps,
   paymentsOpen,
   sandbox,
@@ -18,6 +19,7 @@ export default function BoostPicker({
   whatsappHref,
 }: {
   listingId: string;
+  kind?: "vehicle" | "item";
   freeBumps: boolean;
   paymentsOpen: boolean;
   sandbox: boolean;
@@ -33,7 +35,7 @@ export default function BoostPicker({
   const bump = (hours: number) =>
     start(async () => {
       setMsg(null);
-      const r = await freeBump(listingId, hours);
+      const r = await freeBump(listingId, hours, kind);
       if (!r.ok) return setMsg({ tone: "error", text: r.error });
       setMsg({ tone: "success", text: "Done — your listing is boosted." });
       router.refresh();
@@ -71,7 +73,13 @@ export default function BoostPicker({
         </section>
       )}
 
-      {paymentsOpen ? (
+      {kind === "item" ? (
+        <section className="card flex flex-col gap-2 p-5 sm:p-6">
+          <h3 className="text-[17px] font-semibold">Paid boosts for item ads are coming soon</h3>
+          <p className="text-[14px] text-ink-2">Use the free bump above for now, or message us to feature your ad.</p>
+          <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-sm self-start">WhatsApp us</a>
+        </section>
+      ) : paymentsOpen ? (
         <section className="flex flex-col gap-3">
           {sandbox && <Alert tone="info">PayHere is in sandbox mode — use PayHere’s test cards. No real money moves.</Alert>}
           <div className="grid gap-3 sm:grid-cols-2">

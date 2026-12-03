@@ -31,10 +31,11 @@ export default function HubCards({ cards }: { cards: HubCard[] }) {
   return (
     <>
       <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
-        {cards.map((c, i) => (
+        {/* Sections with ads first; within each group the usual order (stable sort). */}
+        {[...cards].sort((a, b) => Number(b.count > 0) - Number(a.count > 0)).map((c, i) => (
           <li key={c.slug}>
             <Link
-              href={`/${c.slug}`}
+              href={c.slug === "vehicles" ? "/vehicle-rent" : `/${c.slug}`}
               onClick={(e) => {
                 if (c.count === 0) {
                   e.preventDefault();
@@ -61,7 +62,7 @@ export default function HubCards({ cards }: { cards: HubCard[] }) {
         ref={dialog}
         onClose={() => setEmpty(null)}
         onClick={(e) => e.target === dialog.current && setEmpty(null)}
-        className="m-auto w-[min(92vw,360px)] rounded-[24px] bg-surface p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-black/40 backdrop:backdrop-blur-[4px]"
+        className="m-auto w-[min(92vw,360px)] rounded-[24px] bg-surface p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-slate-900/35 backdrop:backdrop-blur-[4px]"
       >
         {empty && (
           <div className="flex flex-col items-center gap-3 px-6 pt-7 pb-6 text-center">

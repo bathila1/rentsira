@@ -14,15 +14,19 @@ export default async function BoostPage({ params }: { params: Promise<{ id: stri
   const { user } = await requireUser();
   const supabase = await createUserClient();
 
-  const [{ data: listing }, { data: products }, settings, payhere] = await Promise.all([
+  const [{ data: vehicle }, { data: item }, { data: products }, settings, payhere] = await Promise.all([
     supabase.from("uploaded_rent_vehicles").select("id, make, model, year, status, bumped_until, featured_until").eq("id", id).eq("seller_id", user.id).maybeSingle(),
+    // Item ads boost through the same page.
+    supabase.from("item_listings").select("id, title, status, bumped_until, featured_until").eq("id", id).eq("owner_id", user.id).maybeSingle(),
     supabase.from("products").select("code, kind, name, description, duration_hours, price_lkr").eq("active", true).order("sort"),
     getSiteSettings(),
     getPayHereConfig(),
   ]);
+  const kind = vehicle ? "vehicle" : "item";
+  const listing = vehicle ?? item;
   if (!listing) notFound();
 
-  const title = [listing.make, listing.model, listing.year].filter(Boolean).join(" ");
+  const title = vehicle ? [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(" ") : (item?.title ?? "your ad");
   const bumped = timeLeft(listing.bumped_until);
   const featured = timeLeft(listing.featured_until);
   const wa = settingsData.SupportWhatsappNumber.replace(/\D/g, "");
@@ -44,6 +48,7 @@ export default async function BoostPage({ params }: { params: Promise<{ id: stri
       ) : (
         <BoostPicker
           listingId={listing.id}
+          kind={kind}
           freeBumps={settings.free_bump_enabled}
           paymentsOpen={!!payhere}
           sandbox={payhere?.mode === "sandbox"}

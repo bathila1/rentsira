@@ -23,7 +23,7 @@ export default function LoadingOverlay({
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 p-6 backdrop-blur-[6px] [animation:overlay-in_.18s_ease-out]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-6 backdrop-blur-[6px] [animation:overlay-in_.18s_ease-out]"
     >
       <div className="card flex w-full max-w-[280px] flex-col items-center gap-3 px-6 py-7 text-center [animation:card-in_.22s_cubic-bezier(.2,.8,.2,1)]">
         <span className="relative flex size-14 items-center justify-center">

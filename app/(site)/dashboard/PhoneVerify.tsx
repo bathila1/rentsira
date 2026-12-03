@@ -37,12 +37,17 @@ export default function PhoneVerify({ phone }: { phone: string | null }) {
     });
 
   return (
-    <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink">
-        <Icon name="shield" size={24} stroke={2} />
+    <section className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
+      <span className="hidden size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent sm:flex">
+        <Icon name="shield" size={24} stroke={2.2} />
       </span>
       <div className="flex flex-1 flex-col gap-1">
-        <h2 className="text-[17px] font-semibold">Verify your mobile number</h2>
+        <h2 className="flex items-center gap-2.5 text-[17px] font-bold tracking-[-0.015em]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent sm:hidden">
+            <Icon name="shield" size={19} stroke={2.2} />
+          </span>
+          Verify your mobile number
+        </h2>
         <p className="text-[14px] leading-relaxed text-ink-2">
           {phone
             ? <>Verified owners’ listings go live instantly. We’ll text a code to <strong className="text-ink">{phone}</strong>.</>
@@ -51,8 +56,8 @@ export default function PhoneVerify({ phone }: { phone: string | null }) {
         {error && <div className="mt-2"><Alert>{error}</Alert></div>}
       </div>
       {phone && stage === "idle" && (
-        <button type="button" onClick={send} disabled={pending} className="btn btn-primary">
-          {pending && <Spinner />} Send code
+        <button type="button" onClick={send} disabled={pending} className="btn btn-primary w-full sm:w-auto">
+          {pending ? <Spinner /> : <Icon name="chat" size={18} stroke={2.2} />} Send code
         </button>
       )}
       {phone && stage === "sent" && (

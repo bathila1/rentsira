@@ -12,7 +12,7 @@ import { isOwnStorageUrl } from "@/lib/storage-url";
  */
 export const OG_SIZE = { width: 1200, height: 630 };
 
-const RED = "#e11d2a";
+const RED = "#e11d48";
 
 /**
  * Geist Bold (the site's typeface) for headlines. The renderer only bundles the
@@ -148,7 +148,7 @@ export async function listingCard(o: { title: string; price: string; place: stri
 
 /** Home, sections, categories and city pages: a clean branded card. */
 export async function pageCard(o: { title: string; subtitle: string; photo?: string | null; tint?: string }) {
-  const tint = o.tint ?? "225 29 42";
+  const tint = o.tint ?? "225 29 72";
   return toJpeg(
     new ImageResponse(
       (

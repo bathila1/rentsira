@@ -179,14 +179,15 @@ export async function deleteListing(id: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function freeBump(id: string, hours: number): Promise<Result> {
+export async function freeBump(id: string, hours: number, kind: "vehicle" | "item" = "vehicle"): Promise<Result> {
   const { user } = await requireUser();
   if (!uuid.test(id) || ![24, 48, 72].includes(hours)) return { ok: false, error: "Invalid request." };
   const limit = await rateLimit(`bump:${user.id}`, 10, 60 * 60);
   if (!limit.ok) return { ok: false, error: tooManyMessage(limit.retryAfter) };
 
   const supabase = await createUserClient();
-  const { data, error } = await supabase.rpc("free_bump", { p_listing_id: id, p_hours: hours });
+  // Item ads use their own function (20261205_item_boost.sql), same rules.
+  const { data, error } = await supabase.rpc(kind === "item" ? "free_bump_item" : "free_bump", { p_listing_id: id, p_hours: hours });
   const res = data as { ok: boolean; error?: string; retry_at?: string } | null;
   if (error || !res?.ok) {
     const map: Record<string, string> = {

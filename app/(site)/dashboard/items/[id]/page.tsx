@@ -12,7 +12,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
   const [{ data: v }, approved] = await Promise.all([
     supabase
       .from("item_listings")
-      .select("section, type_slug, pending_type_id, title, description, district, town, price_daily, price_weekly, price_event, quantity, delivery, image_urls")
+      .select("*")
       .eq("id", id)
       .eq("owner_id", user.id)
       .maybeSingle(),
@@ -47,6 +47,8 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
           quantity: String(v.quantity ?? 1),
           delivery: !!v.delivery,
           image_urls: v.image_urls ?? [],
+          latitude: v.latitude ?? null,
+          longitude: v.longitude ?? null,
         }}
         approvedTypes={approved.map((c) => ({ slug: c.slug, noun: c.noun, plural: c.plural, section: c.section }))}
         profile={{ name: profile?.full_name ?? "", phone: profile?.phone ?? "" }}

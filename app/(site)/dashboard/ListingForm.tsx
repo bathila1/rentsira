@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
 import FormSteps from "@/components/site/FormSteps";
+import LocationPicker from "@/components/site/LocationPicker";
 import { Alert, Field, Segmented, Spinner, compressImage, revealFirstError, scrollToTop } from "@/components/site/forms";
 import { DISTRICTS } from "@/lib/catalog";
 import { FUEL_TYPES, VEHICLE_TYPES, listingSchema, fieldErrors, type ListingInput } from "@/lib/validation";
@@ -268,25 +269,13 @@ export default function ListingForm({
               {DISTRICTS.map((d) => <option key={d.slug} value={d.name}>{d.name}</option>)}
             </select>
           </Field>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink-2">Map pin (optional)</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  navigator.geolocation?.getCurrentPosition(
-                    (p) => setF((s) => ({ ...s, latitude: +p.coords.latitude.toFixed(4), longitude: +p.coords.longitude.toFixed(4) })),
-                    () => setError("Couldn’t get your location — that’s fine, it’s optional."),
-                  )
-                }
-                className="btn btn-quiet h-12 flex-1"
-              >
-                <Icon name="pin" size={16} stroke={2} /> {f.latitude ? "Pin added" : "Use my location"}
-              </button>
-              {f.latitude && (
-                <button type="button" onClick={() => setF((s) => ({ ...s, latitude: null, longitude: null }))} className="text-[13px] text-ink-2 underline">Remove</button>
-              )}
-            </div>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-medium text-ink-2">Exact location (optional)</span>
+            <LocationPicker
+              value={f.latitude != null && f.longitude != null ? { lat: f.latitude, lng: f.longitude } : null}
+              onChange={(v) => setF((s) => ({ ...s, latitude: v?.lat ?? null, longitude: v?.lng ?? null }))}
+              center={DISTRICTS.find((d) => d.name === f.district) ?? null}
+            />
           </div>
           <Field label="Your name" error={errors.full_name}>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field" autoComplete="name" />

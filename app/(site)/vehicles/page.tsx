@@ -113,7 +113,7 @@ export default async function VehiclesHome() {
       <section className="wrap mt-14">
         <Link
           href={`/${wedding.slug}`}
-          className="group relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-[32px] bg-[#111] p-7 text-white sm:min-h-[320px] sm:p-12"
+          className="group relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-[32px] bg-[#0f172a] p-7 text-white sm:min-h-[320px] sm:p-12"
         >
           <div
             aria-hidden="true"

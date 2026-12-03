@@ -53,8 +53,10 @@ export default function SiteHeader() {
           <Link href="/dashboard" aria-label="Your account" className="icon-btn hidden md:inline-flex">
             <Icon name="user" size={18} stroke={2} />
           </Link>
-          <PostAdLink href="/get-started" className="btn btn-primary btn-sm hidden md:inline-flex">
-            Post a free ad
+          <PostAdLink href="/get-started" className="btn btn-primary h-9 gap-1 px-3.5 text-[14px] md:h-10 md:px-4 md:text-[15px]">
+            <Icon name="plus" size={16} stroke={2.6} className="md:hidden" />
+            <span className="md:hidden">Post free</span>
+            <span className="hidden md:inline">Post a free ad</span>
           </PostAdLink>
         </div>
       </div>

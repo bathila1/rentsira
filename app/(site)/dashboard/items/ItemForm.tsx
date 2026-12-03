@@ -7,8 +7,9 @@ import { useRef, useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
 import { Alert, Field, Segmented, Spinner, compressImage, revealFirstError, scrollToTop } from "@/components/site/forms";
 import FormSteps from "@/components/site/FormSteps";
+import LocationPicker from "@/components/site/LocationPicker";
 import { DISTRICTS, ITEM_CATEGORIES, SECTIONS } from "@/lib/catalog";
-import { fieldErrors, itemSchema, type ItemInput } from "@/lib/validation";
+import { fieldErrors, itemBase, itemRuleErrors, itemSchema, stepFieldErrors, type ItemInput } from "@/lib/validation";
 import { updateProfile, uploadPhoto } from "../actions";
 import { saveItem } from "./actions";
 
@@ -29,6 +30,8 @@ export type ItemFormState = {
   quantity: string;
   delivery: boolean;
   image_urls: string[];
+  latitude: number | null;
+  longitude: number | null;
 };
 
 type TypeOption = { slug: string; noun: string; plural: string; section: string };
@@ -37,7 +40,7 @@ type TypeOption = { slug: string; noun: string; plural: string; section: string 
 const STEP_FIELDS: (keyof ItemFormState)[][] = [
   ["section", "type_slug", "new_type", "image_urls"],
   ["title", "description", "price_daily", "price_weekly", "price_event", "quantity"],
-  ["district", "town"],
+  ["district", "town", "latitude", "longitude"],
 ];
 
 /**
@@ -63,6 +66,7 @@ export default function ItemForm({
   const [f, setF] = useState<ItemFormState>({
     section: "", type_slug: "", new_type: "", title: "", description: "", district: "", town: "",
     price_daily: "", price_weekly: "", price_event: "", quantity: "1", delivery: false, image_urls: [],
+    latitude: null, longitude: null,
     ...initial,
   });
   const [addingType, setAddingType] = useState(other || !!initial?.new_type);
@@ -116,13 +120,13 @@ export default function ItemForm({
     return { ...f, type_slug: addingType ? "" : f.type_slug, new_type: addingType ? f.new_type : "" } as unknown as ItemInput;
   }
 
-  /** Errors for this step's fields only, so people aren't nagged about later steps. */
+  /**
+   * Everything this step needs — including rules across fields (a type or a
+   * new name; a day or event price) — so Next only moves on when the step is
+   * complete and the final submit never sends people back.
+   */
   function stepErrors(s: number) {
-    const check = itemSchema.safeParse(payload());
-    if (check.success) return {};
-    const all = fieldErrors(check.error);
-    const mine = STEP_FIELDS[s];
-    return Object.fromEntries(Object.entries(all).filter(([k]) => mine.includes(k as keyof ItemFormState)));
+    return stepFieldErrors(itemBase, itemRuleErrors, payload() as unknown as Record<string, unknown>, STEP_FIELDS[s]);
   }
 
   function next() {
@@ -372,6 +376,14 @@ export default function ItemForm({
           <Field label="Town (optional)" error={errors.town}>
             <input {...input("town")} maxLength={40} placeholder="e.g. Nugegoda" className="field" />
           </Field>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-medium text-ink-2">Exact location (optional)</span>
+            <LocationPicker
+              value={f.latitude != null && f.longitude != null ? { lat: f.latitude, lng: f.longitude } : null}
+              onChange={(v) => setF((s) => ({ ...s, latitude: v?.lat ?? null, longitude: v?.lng ?? null }))}
+              center={DISTRICTS.find((d) => d.name === f.district) ?? null}
+            />
+          </div>
           <Field label="Your name" error={errors.full_name}>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field" autoComplete="name" />
           </Field>

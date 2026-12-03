@@ -23,8 +23,8 @@ import type { Listing, ListingQuery } from "@/lib/listings";
  */
 
 const VIEW = "item_listings_public";
-const COLUMNS =
-  "id, created_at, owner_id, section, type_slug, title, description, district, town, price_daily, price_weekly, price_event, quantity, delivery, image_urls, boost_rank";
+/** "*": every column the view exposes (it only shows public ad fields). */
+const COLUMNS = "*";
 
 type Row = {
   id: string;
@@ -43,6 +43,8 @@ type Row = {
   delivery: boolean | null;
   image_urls: string[] | null;
   boost_rank: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 const positive = (n: number | null) => (typeof n === "number" && n > 0 ? n : null);
@@ -87,8 +89,8 @@ function toListing(r: Row, approved: Category[]): Listing {
     boosted: rank > 0,
     featured: rank === 2,
     description: (r.description ?? "").trim(),
-    lat: null,
-    lng: null,
+    lat: r.latitude ?? null,
+    lng: r.longitude ?? null,
     sellerId: r.owner_id,
     manualSellerName: null,
     manualSellerPhone: null,

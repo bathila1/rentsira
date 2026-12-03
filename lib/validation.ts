@@ -45,14 +45,14 @@ const optionalRate = z
   .transform((v) => (v === "" ? null : v));
 
 export const listingSchema = z.object({
-  type: z.enum(VEHICLE_TYPES),
+  type: z.enum(VEHICLE_TYPES, { errorMap: () => ({ message: "Choose the vehicle type" }) }),
   make: plain(40).pipe(z.string().min(2, "Enter the make")),
   model: plain(40).pipe(z.string().min(1, "Enter the model")),
   year: z.coerce.number().int().min(1950).max(thisYear + 1),
-  fuel_type: z.enum(FUEL_TYPES),
+  fuel_type: z.enum(FUEL_TYPES, { errorMap: () => ({ message: "Choose the fuel type" }) }),
   seat_count: z.coerce.number().int().min(1).max(80),
   with_driver: z.boolean(),
-  district: z.enum(districtNames),
+  district: z.enum(districtNames, { errorMap: () => ({ message: "Choose your district" }) }),
   daily_rate: z.coerce.number().int().min(100, "Enter a daily rate").max(10_000_000),
   weekly_rate: optionalRate,
   monthly_rate: optionalRate,
@@ -71,7 +71,7 @@ const optionalPrice = z
   .union([z.literal(""), z.coerce.number().int().min(50, "At least Rs 50").max(10_000_000)])
   .transform((v) => (v === "" ? null : v));
 
-export const itemSchema = z
+export const itemBase = z
   .object({
     section: z.enum(ITEM_SECTIONS, { errorMap: () => ({ message: "Pick a category" }) }),
     /** A known type slug, or "" when the owner suggests a new one. */
@@ -87,18 +87,30 @@ export const itemSchema = z
     quantity: z.coerce.number().int().min(1).max(999),
     delivery: z.boolean(),
     image_urls: z.array(z.string().url().max(400)).min(1, "Add at least one photo").max(10),
-  })
-  .superRefine((v, ctx) => {
-    if (!v.type_slug && v.new_type.length < 3) {
-      ctx.addIssue({ code: "custom", path: ["type_slug"], message: "Pick what you’re renting out, or add a new item type" });
-    }
-    if (!v.type_slug && /[^a-zA-Z0-9 &'-]/.test(v.new_type)) {
-      ctx.addIssue({ code: "custom", path: ["new_type"], message: "Use letters and numbers only" });
-    }
-    if (v.price_daily === null && v.price_event === null) {
-      ctx.addIssue({ code: "custom", path: ["price_daily"], message: "Add a price per day or per event" });
-    }
+    latitude: z.number().min(5.8).max(10).nullable().default(null),
+    longitude: z.number().min(79.4).max(82).nullable().default(null),
   });
+
+const blank = (x: unknown) => x === null || x === undefined || x === "";
+
+/**
+ * Rules that involve more than one field. A plain function (not only a Zod
+ * refinement) so each form step can run them on its own: Zod skips
+ * refinements until *every* field in the form is valid, which used to let
+ * step 1 pass and then bounce people back from the final submit.
+ */
+export function itemRuleErrors(v: { type_slug?: unknown; new_type?: unknown; price_daily?: unknown; price_event?: unknown }) {
+  const out: Record<string, string> = {};
+  const newType = String(v.new_type ?? "").trim();
+  if (blank(v.type_slug) && newType.length < 3) out.type_slug = "Pick what you’re renting out, or add a new item type";
+  if (blank(v.type_slug) && /[^a-zA-Z0-9 &'-]/.test(newType)) out.new_type = "Use letters and numbers only";
+  if (blank(v.price_daily) && blank(v.price_event)) out.price_daily = "Add a price per day or per event";
+  return out;
+}
+
+export const itemSchema = itemBase.superRefine((v, ctx) => {
+  for (const [path, message] of Object.entries(itemRuleErrors(v))) ctx.addIssue({ code: "custom", path: [path], message });
+});
 export type ItemInput = z.input<typeof itemSchema>;
 
 export const profileSchema = z.object({
@@ -113,40 +125,66 @@ export const LICENCE_TYPES = ["Sri Lankan licence", "IDP + AA Ceylon permit", "F
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
 const time = z.string().regex(/^\d{2}:\d{2}$/).or(z.literal(""));
 
-export const enquirySchema = z
+export const enquiryBase = z
   .object({
     listing_id: z.string().uuid().nullable(),
-    category: z.enum(CATEGORIES.map((c) => c.slug) as [string, ...string[]]).nullable(),
+    category: z.enum(CATEGORIES.map((c) => c.slug) as [string, ...string[]], { errorMap: () => ({ message: "Choose what you need" }) }).nullable(),
     pickup_date: isoDate,
     pickup_time: time,
     return_date: isoDate,
     return_time: time,
-    district: z.enum(districtNames),
+    district: z.enum(districtNames, { errorMap: () => ({ message: "Choose the district" }) }),
     pickup_location: plain(80).pipe(z.string().min(2, "Where should you be picked up?")),
     with_driver: z.boolean(),
     passengers: z.coerce.number().int().min(1).max(80),
-    purpose: z.enum(PURPOSES),
+    purpose: z.enum(PURPOSES, { errorMap: () => ({ message: "Choose what it’s for" }) }),
     wedding_hours: z.coerce.number().int().min(1).max(24).nullable(),
     decoration: z.boolean(),
     renter_name: plain(80).pipe(z.string().min(2, "Enter your name")),
     renter_phone: slMobile,
     whatsapp_same: z.boolean(),
     whatsapp: z.union([z.literal(""), slMobile]),
-    residency: z.enum(["Sri Lankan resident", "Foreign national"]),
-    licence: z.enum(LICENCE_TYPES).nullable(),
+    residency: z.enum(["Sri Lankan resident", "Foreign national"], { errorMap: () => ({ message: "Choose one" }) }),
+    licence: z.enum(LICENCE_TYPES, { errorMap: () => ({ message: "Which licence do you hold?" }) }).nullable(),
     notes: plain(500),
     agree_documents: z.literal(true, { errorMap: () => ({ message: "Please confirm" }) }),
     agree_terms: z.literal(true, { errorMap: () => ({ message: "Please confirm" }) }),
     code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
     turnstile: z.string().max(2048).optional(),
-  })
-  .superRefine((v, ctx) => {
-    const today = new Date().toISOString().slice(0, 10);
-    if (v.pickup_date < today) ctx.addIssue({ code: "custom", path: ["pickup_date"], message: "Pick a future date" });
-    if (v.return_date < v.pickup_date) ctx.addIssue({ code: "custom", path: ["return_date"], message: "Return must be after pickup" });
-    if (!v.with_driver && !v.licence) ctx.addIssue({ code: "custom", path: ["licence"], message: "Which licence do you hold?" });
   });
+
+/** Cross-field enquiry rules, runnable per step (see itemRuleErrors). */
+export function enquiryRuleErrors(v: { pickup_date?: unknown; return_date?: unknown; with_driver?: unknown; licence?: unknown }) {
+  const out: Record<string, string> = {};
+  const today = new Date().toISOString().slice(0, 10);
+  const pick = String(v.pickup_date ?? "");
+  const ret = String(v.return_date ?? "");
+  if (pick && pick < today) out.pickup_date = "Pick a future date";
+  if (pick && ret && ret < pick) out.return_date = "Return must be after pickup";
+  if (!v.with_driver && blank(v.licence)) out.licence = "Which licence do you hold?";
+  return out;
+}
+
+export const enquirySchema = enquiryBase.superRefine((v, ctx) => {
+  for (const [path, message] of Object.entries(enquiryRuleErrors(v))) ctx.addIssue({ code: "custom", path: [path], message });
+});
 export type EnquiryInput = z.input<typeof enquirySchema>;
+
+/**
+ * Errors for one step of a multi-step form: field rules from the base schema
+ * plus the cross-field rules, limited to that step's fields. Next only moves
+ * on when this is empty, so the final submit never sends people back.
+ */
+export function stepFieldErrors(
+  base: z.ZodTypeAny,
+  rules: (v: Record<string, unknown>) => Record<string, string>,
+  values: Record<string, unknown>,
+  fields: readonly string[],
+): Record<string, string> {
+  const parsed = base.safeParse(values);
+  const all = { ...(parsed.success ? {} : fieldErrors(parsed.error)), ...rules(values) };
+  return Object.fromEntries(Object.entries(all).filter(([k]) => fields.includes(k)));
+}
 
 /** First error per field, for showing next to inputs. */
 export function fieldErrors(err: z.ZodError): Record<string, string> {

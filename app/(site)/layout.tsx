@@ -7,6 +7,8 @@ import SiteFooter from "@/components/site/SiteFooter";
 import TabBar from "@/components/site/TabBar";
 import FooterGate from "@/components/site/FooterGate";
 import NavProgress from "@/components/site/NavProgress";
+import SessionKeeper from "@/components/site/SessionKeeper";
+import ErrorRevealer from "@/components/site/ErrorRevealer";
 import { Suspense } from "react";
 import { ogImage } from "@/lib/og";
 import { SITE_URL, organizationJsonLd, websiteJsonLd } from "@/utils/seo";
@@ -19,10 +21,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  themeColor: "#ffffff",
+  colorScheme: "light",
 };
 
 export const metadata: Metadata = {
@@ -77,6 +77,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <SiteFooter />
         </FooterGate>
         <TabBar />
+        <SessionKeeper />
+        <ErrorRevealer />
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       </body>
     </html>

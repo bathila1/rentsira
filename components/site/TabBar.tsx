@@ -45,7 +45,7 @@ export default function TabBar() {
           Near me
         </button>
         <PostAdLink href="/get-started" aria-label="Post a free ad" className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-ink">
-          <span className="flex size-10 items-center justify-center rounded-full bg-accent text-white shadow-[0_4px_14px_-4px_rgb(225_29_42/0.7)] transition active:scale-95">
+          <span className="flex size-10 items-center justify-center rounded-full bg-accent text-white shadow-[0_4px_14px_-4px_rgb(225_29_72/0.7)] transition active:scale-95">
             <Icon name="plus" size={22} stroke={2.6} />
           </span>
           Post ad

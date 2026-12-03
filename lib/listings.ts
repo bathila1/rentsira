@@ -292,22 +292,45 @@ export type Inventory = {
  * category × city pages exist, for price lines and for the sitemap. Small
  * enough to load whole; cached per request.
  */
-export const getInventory = cache(async (): Promise<Inventory> => {
+/** One pre-totalled row: a vehicle type or item type, in one district. */
+type StatRow = { kind: "vehicle" | "item"; key: string; section: string | null; district: string | null; n: number; min_rate: number | null };
+
+/**
+ * Counts and lowest daily price per category × district.
+ *
+ * Reads the listing_stats view (20261206 migration), which totals them in
+ * the database — one row per type × district, however many ads exist. Until
+ * that view exists it falls back to scanning the listings (type, district,
+ * price only) and counting here.
+ */
+async function loadStats(): Promise<StatRow[]> {
   const supabase = createPublicClient();
+  const view = await supabase.from("listing_stats").select("kind, key, section, district, n, min_rate").limit(20000);
+  if (!view.error && view.data) return view.data as StatRow[];
+
   const run = () => supabase.from(source().table).select("type, district, daily_rate").limit(10000);
   let { data, error } = await run();
   if (viewMissing(error) && !source().v1) {
     markViewMissing();
     ({ data, error } = await run());
   }
-  const itemRows = await getItemInventoryRows();
+  const vehicles = ((data ?? []) as Pick<Row, "type" | "district" | "daily_rate">[]).map((r) => ({
+    kind: "vehicle" as const, key: r.type ?? "", section: null, district: r.district, n: 1, min_rate: r.daily_rate,
+  }));
+  const items = (await getItemInventoryRows()).map((r) => ({
+    kind: "item" as const, key: r.type_slug, section: r.section, district: r.district, n: 1, min_rate: r.price_daily,
+  }));
+  return [...vehicles, ...items];
+}
 
+export const getInventory = cache(async (): Promise<Inventory> => {
+  const rows = await loadStats();
   const counts = new Map<string, Map<string, number>>();
   const minRate = new Map<string, Map<string, number>>();
 
-  const bump = (cat: string, dist: string, rate: number | null) => {
+  const add = (cat: string, dist: string, n: number, rate: number | null) => {
     const c = counts.get(cat) ?? new Map<string, number>();
-    c.set(dist, (c.get(dist) ?? 0) + 1);
+    c.set(dist, (c.get(dist) ?? 0) + n);
     counts.set(cat, c);
     if (rate) {
       const m = minRate.get(cat) ?? new Map<string, number>();
@@ -316,27 +339,24 @@ export const getInventory = cache(async (): Promise<Inventory> => {
     }
   };
 
-  for (const row of (data ?? []) as Pick<Row, "type" | "district" | "daily_rate">[]) {
-    const cat = categoryForType(row.type).slug;
-    const dist = row.district ? slugify(row.district) : "";
-    const rate = positive(row.daily_rate);
-    for (const c of new Set([cat, "vehicle-rent", "section:vehicles"])) {
-      bump(c, "", rate);
-      if (dist) bump(c, dist, rate);
+  let total = 0;
+  for (const r of rows) {
+    const dist = r.district ? slugify(r.district) : "";
+    const rate = positive(r.min_rate);
+    total += r.n;
+    // Vehicles count towards their portal, "all vehicles" and the section;
+    // items towards their type and their section ("section:camping-gear").
+    const keys =
+      r.kind === "vehicle"
+        ? [...new Set([categoryForType(r.key).slug, "vehicle-rent", "section:vehicles"])]
+        : [r.key, `section:${r.section}`];
+    for (const c of keys) {
+      add(c, "", r.n, rate);
+      if (dist) add(c, dist, r.n, rate);
     }
   }
 
-  // Item ads count towards their type and their section ("section:camping-gear").
-  for (const row of itemRows) {
-    const dist = row.district ? slugify(row.district) : "";
-    const rate = positive(row.price_daily);
-    for (const c of [row.type_slug, `section:${row.section}`]) {
-      bump(c, "", rate);
-      if (dist) bump(c, dist, rate);
-    }
-  }
-
-  return { counts, minRate, total: (data?.length ?? 0) + itemRows.length };
+  return { counts, minRate, total };
 });
 
 /** Listings in a whole section ("vehicles", "camping-gear"), optionally in one district. */
