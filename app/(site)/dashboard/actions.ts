@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshPublicData } from "@/lib/server/refresh";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { revalidatePath } from "next/cache";
@@ -23,7 +24,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function refreshPublic() {
   // Listing changes affect home, portals, city pages and the sitemap.
-  revalidatePath("/", "layout");
+  refreshPublicData();
 }
 
 // ─── Photos ─────────────────────────────────────────────────

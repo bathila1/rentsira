@@ -4,17 +4,27 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  * Cookie-free Supabase client for reading PUBLIC data on the server.
  *
  * Why this exists: utils/supabase/server.ts calls `cookies()`, and any page
- * that touches cookies is forced into dynamic rendering by Next.js. That meant
- * the homepage, the listing pages and even the sitemap re-queried the database
- * on every single request, no matter what `revalidate` said.
+ * that touches cookies is forced into dynamic rendering by Next.js. Public
+ * listing pages do not depend on who is viewing them, so they read through
+ * the anon key with no cookies and can be prerendered and revalidated.
  *
- * Public listing pages do not depend on who is viewing them, so they do not
- * need the visitor's session. Reading through the anon key with no cookies lets
- * those pages be prerendered and revalidated on a schedule instead.
+ * Every read also goes through Next's shared Data Cache (tag "public-data",
+ * one hour): hundreds of pages — and every crawler visiting them — share one
+ * database read per query instead of each running its own. That is what keeps
+ * the database's disk IO low. Owner and admin writes call
+ * refreshPublicData() so new or changed ads still appear immediately.
  *
- * Only use this for data that is safe for anyone to read — it carries no user
- * identity, so row level security sees an anonymous request.
+ * Only use this for data that is safe for anyone to read.
  */
+export const PUBLIC_DATA_TAG = "public-data";
+const CACHE_SECONDS = 3600;
+
+const cachedFetch: typeof fetch = (input, init) => {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") return fetch(input, init);
+  return fetch(input, { ...init, next: { revalidate: CACHE_SECONDS, tags: [PUBLIC_DATA_TAG] } });
+};
+
 export function createPublicClient() {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,6 +34,7 @@ export function createPublicClient() {
         persistSession: false,
         autoRefreshToken: false,
       },
+      global: { fetch: cachedFetch },
     },
   );
 }

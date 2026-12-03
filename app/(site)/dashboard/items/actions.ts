@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshPublicData } from "@/lib/server/refresh";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/server/auth";
 import { createServiceClient, createUserClient, ownerPhotoPrefix, PHOTO_BUCKET } from "@/lib/server/supabase";
@@ -20,7 +21,7 @@ type Result<T = unknown> = { ok: true; data?: T } | { ok: false; error: string; 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function refreshPublic() {
-  revalidatePath("/", "layout");
+  refreshPublicData();
 }
 
 /** "Inflatable bouncer" → "Inflatable Bouncer"; plural is a best guess the admin can fix. */

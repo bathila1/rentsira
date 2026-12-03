@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshPublicData } from "@/lib/server/refresh";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/server/auth";
@@ -17,7 +18,7 @@ type Result = { ok: true } | { ok: false; error: string };
 const id = z.string().uuid();
 
 function refresh() {
-  revalidatePath("/", "layout");
+  refreshPublicData();
 }
 
 export async function moderateListing(listingId: string, action: "approve" | "reject" | "pause" | "delete", reason = ""): Promise<Result> {
@@ -176,7 +177,7 @@ export async function updateSettings(input: { payments_enabled: boolean; payhere
   const { error } = await createServiceClient().from("site_settings").update(patch).eq("id", 1);
   if (error) return { ok: false, error: error.message };
   await audit(user.id, "settings.update", "settings", "1", patch);
-  revalidatePath("/", "layout");
+  refreshPublicData();
   return { ok: true };
 }
 

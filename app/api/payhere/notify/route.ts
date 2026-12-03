@@ -1,3 +1,4 @@
+import { refreshPublicData } from "@/lib/server/refresh";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/server/supabase";
 import { confirmWithMerchantApi, formatAmount, getPayHereConfig, verifyNotification } from "@/lib/server/payhere";
@@ -84,7 +85,10 @@ export async function POST(request: Request) {
     });
     const r = res as { ok?: boolean; error?: string } | null;
     await finish(!!r?.ok, error?.message ?? r?.error);
-    if (r?.ok) await audit(order.user_id, "order.paid", "order", order.order_no, { amount: expectedAmount });
+    if (r?.ok) {
+      await audit(order.user_id, "order.paid", "order", order.order_no, { amount: expectedAmount });
+      refreshPublicData(); // the boost shows on public pages right away
+    }
     return ok();
   }
 
