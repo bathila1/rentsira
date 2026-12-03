@@ -61,6 +61,7 @@ const nextConfig: NextConfig = {
   compress: true,
 
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       // Photos are resized in the browser before upload, one per request,
       // so 5 MB is generous. Vercel caps request bodies at 4.5 MB anyway.
