@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./site.css";
 import JsonLd from "@/components/JsonLd";
+import Analytics from "@/components/Analytics";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import TabBar from "@/components/site/TabBar";
@@ -80,6 +81,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <SessionKeeper />
         <ErrorRevealer />
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <Analytics />
       </body>
     </html>
   );

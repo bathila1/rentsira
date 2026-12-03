@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../globals.css";
 import JsonLd from "@/components/JsonLd";
+import Analytics from "@/components/Analytics";
 import { SITE_URL, organizationJsonLd, websiteJsonLd } from "@/utils/seo";
 
 export const viewport: Viewport = {
@@ -128,6 +129,7 @@ export default function RootLayout({
       <body>
         {children}
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <Analytics />
       </body>
     </html>
   );

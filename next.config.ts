@@ -23,7 +23,7 @@ const csp = [
   "default-src 'self'",
   // 'unsafe-eval' is only needed by the dev server's hot reload, never in
   // production. Turnstile (bot check) loads from challenges.cloudflare.com.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://www.googletagmanager.com`,
   // fonts.googleapis.com serves the Syne + DM Sans stylesheet, and the font
   // files themselves come from fonts.gstatic.com. Both must be allowed or the
   // brand typography silently falls back to the system sans-serif.
@@ -32,9 +32,9 @@ const csp = [
   // Vehicle photos live in Supabase storage; placehold.co and jsdelivr are used
   // for fallback/OG artwork.
   // tile.openstreetmap.org: map tiles for the location picker (Leaflet).
-  "img-src 'self' data: blob: https://*.supabase.co https://placehold.co https://cdn.jsdelivr.net https://tile.openstreetmap.org",
-  // Supabase REST + realtime.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "img-src 'self' data: blob: https://*.supabase.co https://placehold.co https://cdn.jsdelivr.net https://tile.openstreetmap.org https://*.google-analytics.com https://www.googletagmanager.com",
+  // Supabase REST + realtime; Google Analytics hits.
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   // The vehicle detail page embeds a Google Maps preview.
   "frame-src https://maps.google.com https://www.google.com https://challenges.cloudflare.com",
   "object-src 'none'",
