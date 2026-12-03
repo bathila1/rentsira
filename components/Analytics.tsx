@@ -8,7 +8,7 @@ import Script from "next/script";
  * Production only: local dev and preview builds would otherwise pollute the
  * numbers. NEXT_PUBLIC_GA_ID overrides the default property.
  */
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-17B03JK68T";
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-20HJENB6V6";
 
 export default function Analytics() {
   if (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview") return null;
