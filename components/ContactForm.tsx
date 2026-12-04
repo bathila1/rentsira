@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { supabase } from '@/utils/supabase'
+import { useTurnstile } from '@/components/site/forms'
+import { sendContactMessage } from '@/app/(legacy)/contact/actions'
 import { sanitizeEmail, sanitizePhone, sanitizeText } from '@/utils/sanitize'
 
 const MAX_MESSAGE = 500
@@ -25,6 +26,7 @@ export default function ContactForm() {
   })
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
+  const human = useTurnstile()
 
   const set = (f: keyof typeof form, v: string) =>
     setForm((p) => ({ ...p, [f]: v }))
@@ -60,24 +62,15 @@ export default function ContactForm() {
   }
 
   try {
-    // Reuses the shared browser client. Constructing a second one here created
-    // a duplicate GoTrue instance competing for the same auth storage key.
-    const { error: dbError } = await supabase
-      .from('contact_messages')
-      .insert([payload])
-
-    if (dbError) throw new Error(dbError.message)
-
-    const { error: fnError } = await supabase.functions.invoke(
-      'send-contact-email',
-      { body: payload }
-    )
-
-    if (fnError) throw new Error(fnError.message)
-
+    // Saved and emailed on the server, after the bot check and rate limit.
+    const r = await sendContactMessage({ ...payload, phone: payload.phone ?? '' }, await human.take())
+    if (!r.ok) {
+      setError(r.error)
+      setStatus('error')
+      return
+    }
     setStatus('success')
-
-  } catch (err: any) {
+  } catch (err) {
     console.error('Contact form error:', err)
     setError('Something went wrong. Please try again, or message us on WhatsApp.')
     setStatus('error')
@@ -106,7 +99,7 @@ export default function ContactForm() {
         maxWidth: '300px', margin: '0 auto var(--space-6)', lineHeight: 1.7,
       }}>
         Thanks for reaching out, <strong>{form.name}</strong>.
-        We'll get back to you at <strong>{form.email}</strong> within 24 hours.
+        We&apos;ll get back to you at <strong>{form.email}</strong> within 24 hours.
       </p>
       <button
         onClick={() => {
@@ -203,6 +196,8 @@ export default function ContactForm() {
             {form.message.length} / {MAX_MESSAGE}
           </p>
         </div>
+
+        {human.widget}
 
         {/* Error */}
         {status === 'error' && (

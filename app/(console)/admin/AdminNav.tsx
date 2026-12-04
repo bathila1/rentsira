@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/admin/items", label: "Item ads & types", icon: "tent" },
   { href: "/admin/users", label: "Users", icon: "user" },
   { href: "/admin/enquiries", label: "Requests", icon: "chat" },
+  { href: "/admin/messages", label: "Contact messages", icon: "phone" },
   { href: "/admin/bookings", label: "Old bookings", icon: "calendar" },
   { href: "/admin/orders", label: "Orders", icon: "key" },
   { href: "/admin/products", label: "Prices", icon: "sparkle" },
