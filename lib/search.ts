@@ -35,7 +35,9 @@ const PRICE = /\b(?:under|below|less than|max|upto|up to|within)\s*(?:rs\.?|lkr)
  */
 export async function understand(
   input: { query: string; district?: string; section?: string },
-  { ai = true }: { ai?: boolean } = {},
+  // `ai` may be a function: it is only asked (e.g. a rate-limit check) when
+  // the rules found nothing and the model is actually about to be called.
+  { ai = true }: { ai?: boolean | (() => Promise<boolean>) } = {},
 ): Promise<SearchIntent> {
   const approved = await getApprovedItemTypes();
   let text = input.query.replace(/<[^>]*>/g, " ").slice(0, 160);
@@ -54,7 +56,7 @@ export async function understand(
 
   // A category from another section than the page we're on still wins: the
   // person typed it explicitly.
-  if (!category && !parsed.section && ai && parsed.rest.length >= 3) {
+  if (!category && !parsed.section && parsed.rest.length >= 3 && (typeof ai === "function" ? await ai() : ai)) {
     const guess = await askModel(text, [...ALL_CATEGORIES, ...approved]);
     if (guess) {
       category = getCategory(guess.category ?? "", approved);

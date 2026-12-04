@@ -3,17 +3,25 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 
 /**
- * The visitor's IP. Behind Cloudflare the real address is in
- * cf-connecting-ip; on Vercel alone it is the first x-forwarded-for entry.
+ * The visitor's IP, for rate limits — so it must be one the visitor cannot
+ * fake. Vercel sets x-vercel-forwarded-for / x-real-ip itself and overwrites
+ * anything the client sends. cf-connecting-ip is only trusted when the site
+ * really sits behind Cloudflare's proxy (TRUST_CLOUDFLARE_IP=true): without
+ * that proxy anyone can send the header and get a fresh limit per request.
  */
-export async function clientIp(): Promise<string> {
-  const h = await headers();
+export function ipFromHeaders(h: Headers): string {
+  const cf = process.env.TRUST_CLOUDFLARE_IP === "true" ? h.get("cf-connecting-ip") : null;
   return (
-    h.get("cf-connecting-ip") ||
+    cf ||
+    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     h.get("x-real-ip") ||
     h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown"
   );
+}
+
+export async function clientIp(): Promise<string> {
+  return ipFromHeaders(await headers());
 }
 
 /** IPs are stored hashed, never raw: enough to spot abuse, useless if leaked. */

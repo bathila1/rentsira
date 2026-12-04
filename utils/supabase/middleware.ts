@@ -64,16 +64,16 @@ export async function updateSession(request: NextRequest) {
   );
 
   /**
-   * getUser(), not getSession().
+   * getClaims(), not getSession().
    *
    * getSession() decodes whatever is in the cookie without checking the
-   * signature, so a hand-crafted cookie satisfies it. getUser() verifies the
-   * token with the auth server. That costs a network call, which is exactly why
-   * this now only runs on the handful of routes that gate on identity.
+   * signature, so a hand-crafted cookie satisfies it. getClaims() verifies the
+   * signature (locally with the project's signing keys, or by asking the auth
+   * server when the project uses a shared secret) and refreshes an expired
+   * session, so it is as safe as getUser() and usually needs no round trip.
    */
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claims } = await supabase.auth.getClaims();
+  const user = claims?.claims?.sub ? { id: claims.claims.sub } : null;
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();

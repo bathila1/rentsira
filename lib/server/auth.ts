@@ -1,7 +1,6 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
 import { createUserClient } from "./supabase";
 
 export type Profile = {
@@ -15,14 +14,24 @@ export type Profile = {
   created_at: string | null;
 };
 
+/** The fields the app uses about the signed-in person. */
+export type SessionUser = { id: string; email: string | undefined };
+
 /**
- * The signed-in user, verified with Supabase Auth (getUser, not getSession:
- * getSession trusts whatever is in the cookie). Cached per request.
+ * The signed-in user, cached per request.
+ *
+ * getClaims() checks the login token's signature itself — locally, with the
+ * project's published signing keys — so dashboard pages no longer wait on a
+ * round trip to the auth server every time. If the project still signs with
+ * a shared secret, it falls back to asking the auth server (getUser), so it
+ * is never weaker than before. Never getSession(): that trusts the cookie.
  */
-export const getUser = cache(async (): Promise<User | null> => {
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createUserClient();
-  const { data } = await supabase.auth.getUser();
-  return data.user ?? null;
+  const { data, error } = await supabase.auth.getClaims();
+  const sub = data?.claims?.sub;
+  if (error || !sub) return null;
+  return { id: sub, email: typeof data.claims.email === "string" ? data.claims.email : undefined };
 });
 
 export const getProfile = cache(async (userId: string): Promise<Profile | null> => {

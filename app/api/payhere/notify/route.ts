@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/server/supabase";
 import { confirmWithMerchantApi, formatAmount, getPayHereConfig, verifyNotification } from "@/lib/server/payhere";
 import { rateLimit } from "@/lib/server/ratelimit";
 import { audit } from "@/lib/server/audit";
+import { ipFromHeaders } from "@/lib/server/request";
 
 /**
  * PayHere → renta.lk payment notification (server to server).
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 const ok = () => new NextResponse("OK", { status: 200 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+  const ip = ipFromHeaders(request.headers);
   const limit = await rateLimit(`payhere-notify:${ip}`, 120, 60);
   if (!limit.ok) return new NextResponse("Too many requests", { status: 429 });
 

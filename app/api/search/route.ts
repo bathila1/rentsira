@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SITE_URL } from "@/utils/seo";
 import { understand, urlFor } from "@/lib/search";
+import { rateLimit } from "@/lib/server/ratelimit";
+import { hashIp, ipFromHeaders } from "@/lib/server/request";
 
 /**
  * POST /api/search  { query, district?, section? }  →  { url }
@@ -11,27 +13,8 @@ import { understand, urlFor } from "@/lib/search";
  * the AI model is only asked when they find nothing (see lib/search.ts).
  */
 
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS = 20;
-/** Hard cap on tracked IPs, so the limiter cannot be used to exhaust memory. */
-const MAX_TRACKED_IPS = 10_000;
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(ip);
-  if (!entry || now > entry.resetAt) {
-    // Prune opportunistically: timers don't survive on serverless runtimes.
-    if (rateLimitMap.size > MAX_TRACKED_IPS) {
-      for (const [k, v] of rateLimitMap) if (now > v.resetAt) rateLimitMap.delete(k);
-    }
-    rateLimitMap.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return false;
-  }
-  if (entry.count >= MAX_REQUESTS) return true;
-  entry.count++;
-  return false;
-}
+/** AI calls allowed per visitor per minute; over it, rules-only answers. */
+const AI_PER_MINUTE = 20;
 
 /** Compares only the origin, so a trailing slash or a path cannot break it. */
 function sameOrigin(value: string, expected: string): boolean {
@@ -46,7 +29,7 @@ function sameOrigin(value: string, expected: string): boolean {
 const SLUG = /^[a-z0-9-]{0,60}$/;
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  const ip = ipFromHeaders(req.headers);
 
   // CSRF: only our own pages may call this (it can spend AI credits).
   const expected = new URL(SITE_URL).origin;
@@ -64,8 +47,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Query required" }, { status: 400 });
   }
 
-  // Over the limit: still answer, just without the AI step.
-  const ai = !isRateLimited(ip);
+  // Over the limit: still answer, just without the AI step. Checked only when
+  // the AI is actually needed, so plain searches spend nothing on it.
+  const ai = async () => (await rateLimit(`ai:ip:${hashIp(ip)}`, AI_PER_MINUTE, 60)).ok;
   try {
     const intent = await understand({ query, district, section }, { ai });
     return NextResponse.json(
