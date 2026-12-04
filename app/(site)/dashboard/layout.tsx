@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Icon from "@/components/site/Icon";
 import { requireUser } from "@/lib/server/auth";
 import DashboardNav from "./DashboardNav";
 import PhoneVerify from "./PhoneVerify";
@@ -19,11 +21,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
 
       <div className="wrap relative pt-4 pb-6 sm:pt-8">
-        <div className="flex flex-col gap-0.5">
+        <div className="flex items-center justify-between gap-3">
           <h1 className="text-[26px] font-bold tracking-[-0.03em] sm:text-[34px]">
             Hi, {name} <span aria-hidden="true">👋</span>
           </h1>
-          {/* <p className="text-[14px] text-ink-2 sm:text-[15px]">Manage your ads, requests and account</p> */}
+          {/* Only admins see this; /admin checks the role again on every page. */}
+          {profile?.user_role === "admin" && (
+            <Link href="/admin" className="btn btn-primary btn-sm shrink-0 gap-1.5">
+              <Icon name="shield" size={16} stroke={2.2} />
+              Admin panel
+            </Link>
+          )}
         </div>
         <DashboardNav />
         {!profile?.phone_verified && (

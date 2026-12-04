@@ -213,7 +213,7 @@ export default function ContactForm() {
           </p>
           <button
             type="submit"
-            disabled={status === 'loading'}
+            disabled={status === 'loading' || !human.ready}
             className="btn btn-primary btn-lg"
             style={{ minWidth: '160px' }}
           >

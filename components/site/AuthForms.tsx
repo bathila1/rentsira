@@ -144,7 +144,7 @@ export function LoginForm() {
           <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </div>
         {human.widget}
-        <button type="submit" disabled={busy} className="btn btn-primary w-full">
+        <button type="submit" disabled={busy || !human.ready} className="btn btn-primary w-full">
           {busy && <Spinner />} Sign in
         </button>
       </form>
@@ -216,7 +216,7 @@ export function RegisterForm() {
           <PasswordInput value={form.password} onChange={set("password")} autoComplete="new-password" />
         </Field>
         {human.widget}
-        <button type="submit" disabled={busy} className="btn btn-primary w-full">
+        <button type="submit" disabled={busy || !human.ready} className="btn btn-primary w-full">
           {busy && <Spinner />} Create account
         </button>
         <p className="text-center text-[12px] text-ink-2">
@@ -261,7 +261,7 @@ export function ForgotForm() {
         <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
       </Field>
       {human.widget}
-      <button type="submit" disabled={busy} className="btn btn-primary w-full">{busy && <Spinner />} Send reset link</button>
+      <button type="submit" disabled={busy || !human.ready} className="btn btn-primary w-full">{busy && <Spinner />} Send reset link</button>
     </form>
   );
 }

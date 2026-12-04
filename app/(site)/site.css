@@ -136,6 +136,10 @@
   .btn {
     @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold tracking-[-0.01em] whitespace-nowrap transition duration-200 select-none active:scale-[0.97];
   }
+  /* Waiting (e.g. on the bot check or a save): visibly not clickable yet. */
+  .btn:disabled {
+    @apply opacity-55 shadow-none active:scale-100;
+  }
   .btn-sm {
     @apply h-10 px-4 text-[15px];
   }

@@ -233,7 +233,7 @@ export default function RequestForm({
           <Field label="Mobile number" error={errors.renter_phone} hint="We’ll text you a code to confirm it’s really you.">
             <div className="flex gap-2">
               <input type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" {...text("renter_phone")} disabled={codeSent} className="field" />
-              <button type="button" onClick={sendCode} disabled={pending || left > 0} className="btn btn-ink shrink-0 px-5">
+              <button type="button" onClick={sendCode} disabled={pending || left > 0 || !human.ready} className="btn btn-ink shrink-0 px-5">
                 {pending && !codeSent ? <Spinner /> : null}
                 {codeSent ? (left > 0 ? `${left}s` : "Resend") : "Send code"}
               </button>

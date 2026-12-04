@@ -169,13 +169,16 @@ function loadTurnstile() {
  *
  *   const human = useTurnstile();
  *   …{human.widget}…
+ *   <button disabled={busy || !human.ready}>
  *   const token = await human.take();   // on submit
  *
  * Invisible for real people ("interaction-only"): a checkbox only appears
- * when Cloudflare is unsure. take() waits for the token if it is still being
- * worked out, then immediately asks for a fresh one — tokens are single-use,
- * so a retry after a wrong password or a "Resend code" still passes.
- * Does nothing until the site key is configured.
+ * when Cloudflare is unsure. `ready` stays false until Cloudflare has passed
+ * this visitor, so submit buttons wait for it; if the check fails, the widget
+ * shows a short error under it. take() hands over the token and immediately
+ * asks for a fresh one — tokens are single-use, so a retry after a wrong
+ * password or a "Resend code" still passes.
+ * Does nothing (always ready) until the site key is configured.
  */
 export function useTurnstile() {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -183,11 +186,18 @@ export function useTurnstile() {
   const widgetId = useRef<string | null>(null);
   const token = useRef<string | null>(null);
   const waiting = useRef<((t: string | undefined) => void)[]>([]);
+  const [ready, setReady] = useState(!siteKey);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!siteKey || !box.current) return;
     const el = box.current;
     let cancelled = false;
+    const fail = (msg: string) => {
+      token.current = null;
+      setReady(false);
+      setError(msg);
+    };
     loadTurnstile()
       .then(() => {
         if (cancelled || !window.turnstile || widgetId.current) return;
@@ -198,18 +208,21 @@ export function useTurnstile() {
           size: "flexible",
           callback: (t: string) => {
             token.current = t;
+            setReady(true);
+            setError("");
             waiting.current.splice(0).forEach((done) => done(t));
           },
           "expired-callback": () => {
             token.current = null;
+            setReady(false);
             if (widgetId.current) window.turnstile?.reset(widgetId.current);
           },
-          "error-callback": () => {
-            token.current = null;
-          },
+          "error-callback": () => fail("Security check failed. Refresh the page and try again."),
+          "timeout-callback": () => fail("Security check timed out. Tick the box to try again."),
+          "unsupported-callback": () => fail("This browser can’t run the security check. Try another browser."),
         });
       })
-      .catch(() => {});
+      .catch(() => !cancelled && fail("Couldn’t load the security check. Check your connection and refresh."));
     return () => {
       cancelled = true;
       if (widgetId.current) window.turnstile?.remove?.(widgetId.current);
@@ -226,12 +239,22 @@ export function useTurnstile() {
         setTimeout(() => resolve(undefined), 20_000);
       }));
     token.current = null;
+    setReady(false);
     if (widgetId.current) window.turnstile?.reset(widgetId.current);
     return t;
   }, [siteKey]);
 
-  const widget = siteKey ? <div ref={box} className="empty:hidden" /> : null;
-  return { widget, take };
+  const widget = siteKey ? (
+    <div className="flex flex-col gap-1.5 empty:hidden">
+      <div ref={box} className="empty:hidden" />
+      {error && (
+        <p role="alert" className="text-[13px] font-medium text-accent-ink">
+          {error}
+        </p>
+      )}
+    </div>
+  ) : null;
+  return { widget, take, ready };
 }
 
 
