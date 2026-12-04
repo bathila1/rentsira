@@ -9,6 +9,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export const metadata: Metadata = {
   title: "Admin — renta.lk",
   robots: { index: false, follow: false, nocache: true },
+  appleWebApp: { capable: true, title: "renta.lk", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 /** Separate root layout for the admin console: no public header, footer or tab bar. */

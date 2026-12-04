@@ -2,6 +2,7 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { createServiceClient } from "@/lib/server/supabase";
+import { notifyAdmins } from "@/lib/server/notify";
 import { clientIp, hashIp } from "@/lib/server/request";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { verifyTurnstile } from "@/lib/server/turnstile";
@@ -88,6 +89,7 @@ export async function registerAccount(
     },
   });
   if (error) return { ok: false, error: "We couldn’t create that account. If you already have one, sign in instead." };
+  notifyAdmins({ title: "New user signed up", body: `${parsed.data.full_name} · ${parsed.data.phone}`, url: "/admin/users" });
 
   const supabase = await createClient();
   const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });

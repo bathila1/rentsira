@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/server/supabase";
 import { clientIp, hashIp } from "@/lib/server/request";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { verifyTurnstile } from "@/lib/server/turnstile";
+import { notifyAdmins } from "@/lib/server/notify";
 
 /**
  * Contact form. Replaces the deleted "send-contact-email" edge function:
@@ -51,6 +52,8 @@ export async function sendContactMessage(input: z.input<typeof schema>, turnstil
     console.error("contact_messages insert failed:", error.message);
     return { ok: false, error: "Something went wrong. Please try again, or message us on WhatsApp." };
   }
+
+  notifyAdmins({ title: `Contact message · ${v.topic}`, body: `${v.name}: ${v.message.slice(0, 120)}`, url: "/admin/messages" });
 
   const key = process.env.RESEND_API_KEY;
   const to = process.env.CONTACT_EMAIL_TO || process.env.NEXT_PUBLIC_ADMIN_EMAIL;

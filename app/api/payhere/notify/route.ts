@@ -5,6 +5,7 @@ import { confirmWithMerchantApi, formatAmount, getPayHereConfig, verifyNotificat
 import { rateLimit } from "@/lib/server/ratelimit";
 import { audit } from "@/lib/server/audit";
 import { ipFromHeaders } from "@/lib/server/request";
+import { notifyAdmins } from "@/lib/server/notify";
 
 /**
  * PayHere → renta.lk payment notification (server to server).
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
     if (r?.ok) {
       await audit(order.user_id, "order.paid", "order", order.order_no, { amount: expectedAmount });
       refreshPublicData(); // the boost shows on public pages right away
+      notifyAdmins({ title: "Payment received", body: `Rs ${expectedAmount} · order ${order.order_no}`, url: "/admin/orders" });
     }
     return ok();
   }

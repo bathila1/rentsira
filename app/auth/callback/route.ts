@@ -1,6 +1,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 import { SITE_URL } from "@/utils/seo";
+import { notifyAdmins } from "@/lib/server/notify";
 
 /**
  * Only same-site paths are accepted as a post-login destination.
@@ -26,8 +27,15 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      // A brand-new account (first Google sign-in) — not a returning user or
+      // a password-reset link.
+      const u = data.user;
+      if (u?.created_at && Date.now() - new Date(u.created_at).getTime() < 2 * 60_000) {
+        const name = (u.user_metadata?.full_name as string | undefined) || u.email || "Someone";
+        notifyAdmins({ title: "New user signed up", body: `${name} · with Google`, url: "/admin/users" });
+      }
       return NextResponse.redirect(`${SITE_URL}${next}`);
     }
     console.error("Auth callback failed:", error.message);

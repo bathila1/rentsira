@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/server/auth";
 import { createServiceClient } from "@/lib/server/supabase";
+import PushToggle from "./PushToggle";
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 
@@ -36,6 +37,7 @@ export default async function AdminOverview() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="title-1">Overview</h1>
+      <PushToggle />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {cards.map((c) => (
           <Link key={c.label} href={c.href} className="card flex flex-col gap-1 p-5 transition hover:-translate-y-0.5">

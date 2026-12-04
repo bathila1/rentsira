@@ -35,6 +35,9 @@ export const metadata: Metadata = {
   description:
     "Rent cars, vans, wedding cars, tents, BBQ machines, speakers, cameras, tools and more anywhere in Sri Lanka. Compare daily rates from local owners and contact them directly — no booking fee.",
   applicationName: "renta.lk",
+  // Home Screen app (iPhone): full screen, own icon, and push notifications.
+  appleWebApp: { capable: true, title: "renta.lk", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   alternates: { canonical: "/" },
   openGraph: {
     siteName: "renta.lk",

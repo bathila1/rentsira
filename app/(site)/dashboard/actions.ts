@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/server/auth";
 import { createServiceClient, createUserClient, ownerPhotoPrefix, PHOTO_BUCKET } from "@/lib/server/supabase";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
+import { notifyAdmins } from "@/lib/server/notify";
 import { issueOtp, verifyOtp } from "@/lib/server/otp";
 import { clientIp, hashIp } from "@/lib/server/request";
 import { fieldErrors, listingSchema, profileSchema, type ListingInput } from "@/lib/validation";
@@ -128,6 +129,11 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
     .single();
   if (error || !data) return { ok: false, error: "Couldn’t create the listing. Please try again." };
   refreshPublic();
+  notifyAdmins({
+    title: data.status === "pending_review" ? "Vehicle ad to review" : "New vehicle ad live",
+    body: `${[v.make, v.model].filter(Boolean).join(" ") || v.type} · ${v.district}`,
+    url: data.status === "pending_review" ? "/admin/listings?status=pending_review" : "/admin/listings",
+  });
   return { ok: true, data: { id: data.id, pending: data.status === "pending_review" } };
 }
 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/server/auth";
 import { createServiceClient, createUserClient, ownerPhotoPrefix, PHOTO_BUCKET } from "@/lib/server/supabase";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
+import { notifyAdmins } from "@/lib/server/notify";
 import { getCategory, itemTypeSlug, slugify } from "@/lib/catalog";
 import { fieldErrors, itemSchema, type ItemInput } from "@/lib/validation";
 
@@ -78,6 +79,7 @@ async function resolveType(
     .select("id")
     .single();
   if (error || !data) return { ok: false, error: "Couldn’t add that item type. Please try again." };
+  notifyAdmins({ title: "New item type to approve", body: `“${noun}” in ${section}`, url: "/admin/items" });
   return { ok: true, slug, pendingTypeId: data.id };
 }
 
@@ -153,6 +155,11 @@ export async function saveItem(id: string | null, input: ItemInput): Promise<Res
     .single();
   if (error || !data) return { ok: false, error: "Couldn’t post the ad. Please try again." };
   refreshPublic();
+  notifyAdmins({
+    title: data.status === "pending_review" ? "Item ad to review" : "New item ad live",
+    body: `${v.title} · ${v.district}`,
+    url: "/admin/items",
+  });
   revalidatePath("/dashboard", "layout");
   return { ok: true, data: { id: data.id, pending: data.status === "pending_review" } };
 }
