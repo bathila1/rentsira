@@ -65,7 +65,15 @@ export default function HubCards({ cards }: { cards: HubCard[] }) {
         className="m-auto w-[min(92vw,360px)] rounded-[24px] bg-surface p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-slate-900/35 backdrop:backdrop-blur-[4px]"
       >
         {empty && (
-          <div className="flex flex-col items-center gap-3 px-6 pt-7 pb-6 text-center">
+          <div className="relative flex flex-col items-center gap-3 px-6 pt-7 pb-6 text-center">
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => setEmpty(null)}
+              className="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full bg-sunken text-ink-2 transition hover:text-ink"
+            >
+              <Icon name="close" size={18} stroke={2.4} />
+            </button>
             <Thumb card={empty} />
             <h2 className="text-[18px] font-bold tracking-[-0.02em]">No {empty.name.toLowerCase()} ads yet</h2>
             <p className="-mt-1 text-[14px] leading-relaxed text-ink-2">Have one to rent out? Post it free and get the first calls.</p>
@@ -75,9 +83,6 @@ export default function HubCards({ cards }: { cards: HubCard[] }) {
             <Link href={`/${empty.slug}`} className="btn btn-quiet w-full">
               Have a look anyway
             </Link>
-            <button type="button" onClick={() => setEmpty(null)} className="text-[14px] font-medium text-ink-2 hover:text-ink">
-              Close
-            </button>
           </div>
         )}
       </dialog>

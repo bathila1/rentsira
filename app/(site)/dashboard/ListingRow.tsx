@@ -56,9 +56,14 @@ export default function ListingRow({ listing: l }: { listing: OwnerListing }) {
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
+    // Phones: the page behind the sheet shouldn't scroll while it's open.
+    const sheet = window.matchMedia("(max-width: 639px)").matches;
+    const prev = document.body.style.overflow;
+    if (sheet) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
+      if (sheet) document.body.style.overflow = prev;
     };
   }, [menu]);
 
@@ -128,13 +133,24 @@ export default function ListingRow({ listing: l }: { listing: OwnerListing }) {
             </button>
             {menu && (
               <>
-              {/* Phones: a bottom sheet above the tab bar; larger screens: a dropdown. */}
-              <div aria-hidden="true" className="fixed inset-0 z-40 bg-slate-900/30 sm:hidden" />
+              {/* Phones: a bottom sheet above the tab bar; larger screens: a dropdown.
+                  Tapping the dimmed background (tab bar included) closes it. */}
+              <div aria-hidden="true" onClick={() => setMenu(false)} className="fixed inset-0 z-[45] bg-slate-900/30 [animation:overlay-in_.18s_ease-out] sm:hidden" />
               <div
                 role="menu"
                 className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 rounded-3xl bg-surface p-2 shadow-[var(--shadow-float)] ring-1 ring-line [animation:card-in_.18s_ease-out] sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:bottom-auto sm:w-56 sm:rounded-2xl sm:p-1.5"
               >
-                <p className="truncate px-3 pt-1.5 pb-2 text-[13px] font-semibold text-ink-2 sm:hidden">{l.title}</p>
+                <div className="flex items-center gap-2 pb-1 pl-3 sm:hidden">
+                  <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-2">{l.title}</p>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    onClick={() => setMenu(false)}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink-2 transition hover:text-ink"
+                  >
+                    <Icon name="close" size={18} stroke={2.4} />
+                  </button>
+                </div>
                 <Link role="menuitem" href={editHref} className={item}>
                   <Icon name="edit" size={18} stroke={2} className="text-ink-2" /> Edit ad
                 </Link>

@@ -69,6 +69,7 @@ export function RejectForm({ listingId, kind = "vehicle" }: { listingId: string;
     >
       <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason shown to the owner" className="field h-10 flex-1 text-[14px]" />
       <button type="submit" disabled={pending} className="btn btn-sm bg-accent text-white">{pending && <Spinner />} Reject</button>
+      <button type="button" disabled={pending} onClick={() => { setOpen(false); setReason(""); }} className="btn btn-quiet btn-sm">Cancel</button>
     </form>
   );
 }
