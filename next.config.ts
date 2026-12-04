@@ -69,6 +69,14 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
 
+  // Cloudflare Turnstile's SITE key is public by design (it is embedded in
+  // every page that shows the widget), so it is copied into the browser
+  // bundle here. The SECRET key is only ever read on the server.
+  env: {
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY:
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || process.env.CLOUDFLARE_TURNSTILE_SITE_KEY || "",
+  },
+
   experimental: {
     agentUpgrade: "security",
     serverActions: {

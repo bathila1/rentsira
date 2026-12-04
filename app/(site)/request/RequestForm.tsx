@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import Icon from "@/components/site/Icon";
-import { Alert, Field, OtpInput, Segmented, Spinner, Turnstile, useCountdown } from "@/components/site/forms";
+import { Alert, Field, OtpInput, Segmented, Spinner, useCountdown, useTurnstile } from "@/components/site/forms";
 import { CATEGORIES, DISTRICTS } from "@/lib/catalog";
+import { todayLK } from "@/lib/time";
 import { LICENCE_TYPES, PURPOSES, enquiryBase, enquiryRuleErrors, stepFieldErrors, type EnquiryInput } from "@/lib/validation";
 import { sendRequestCode, submitRequest } from "./actions";
 
@@ -23,7 +24,7 @@ export default function RequestForm({
   wedding: boolean;
   withDriverDefault: boolean;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLK();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [f, setF] = useState({
     category: category ?? "car-rent",
@@ -52,7 +53,7 @@ export default function RequestForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [codeSent, setCodeSent] = useState(false);
-  const [captcha, setCaptcha] = useState<string>();
+  const human = useTurnstile();
   const [left, setLeft] = useCountdown();
   const [pending, start] = useTransition();
   const [done, setDone] = useState<{ ref: string; ownerPhone: string | null } | null>(null);
@@ -70,7 +71,6 @@ export default function RequestForm({
       category: listingId ? null : f.category,
       wedding_hours: f.purpose === "Wedding" ? f.wedding_hours : null,
       licence: f.with_driver ? null : f.licence,
-      turnstile: captcha,
     }) as unknown as EnquiryInput;
 
   function next() {
@@ -86,7 +86,7 @@ export default function RequestForm({
   const sendCode = () =>
     start(async () => {
       setError("");
-      const r = await sendRequestCode(f.renter_phone, captcha);
+      const r = await sendRequestCode(f.renter_phone, await human.take());
       if (!r.ok) {
         setError(r.error);
         if (r.fields) setErrors((e) => ({ ...e, ...r.fields }));
@@ -239,7 +239,7 @@ export default function RequestForm({
               </button>
             </div>
           </Field>
-          {!codeSent && <Turnstile onToken={setCaptcha} />}
+          {human.widget}
 
           {codeSent && (
             <Field label="6-digit code" error={errors.code}>

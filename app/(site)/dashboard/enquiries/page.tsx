@@ -72,7 +72,7 @@ export default async function EnquiriesPage() {
               <div className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-2">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${TONE[e.status] ?? ""}`}>{e.status}</span>
-                  <span className="text-[12px] text-ink-2">{e.ref_code} · {new Date(e.created_at).toLocaleString("en-LK", { dateStyle: "medium", timeStyle: "short" })}</span>
+                  <span className="text-[12px] text-ink-2">{e.ref_code} · {new Date(e.created_at).toLocaleString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>
                 <h3 className="text-[18px] font-semibold">{e.renter_name}</h3>
                 <p className="text-[14px] text-ink-2">{p.vehicle ?? "General request"}</p>

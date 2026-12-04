@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES, DISTRICTS, SECTIONS } from "@/lib/catalog";
+import { todayLK } from "@/lib/time";
 
 /**
  * Input rules shared by forms (instant feedback) and server actions (the
@@ -156,7 +157,7 @@ export const enquiryBase = z
 /** Cross-field enquiry rules, runnable per step (see itemRuleErrors). */
 export function enquiryRuleErrors(v: { pickup_date?: unknown; return_date?: unknown; with_driver?: unknown; licence?: unknown }) {
   const out: Record<string, string> = {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLK();
   const pick = String(v.pickup_date ?? "");
   const ret = String(v.return_date ?? "");
   if (pick && pick < today) out.pickup_date = "Pick a future date";

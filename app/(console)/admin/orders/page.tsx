@@ -22,7 +22,7 @@ export default async function AdminOrders() {
             <div className="flex flex-col gap-0.5 text-[14px]">
               <span className="text-[15px] font-semibold">{(o.product_snapshot as { name?: string }).name} · Rs {Number(o.amount).toLocaleString("en-LK")}</span>
               <span className="text-ink-2">
-                {o.order_no} · {new Date(o.created_at).toLocaleString("en-LK", { dateStyle: "short", timeStyle: "short" })}
+                {o.order_no} · {new Date(o.created_at).toLocaleString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "short", timeStyle: "short" })}
                 {o.payhere_payment_id ? ` · PayHere ${o.payhere_payment_id}` : ""}{o.method ? ` · ${o.method}` : ""}
               </span>
             </div>
@@ -46,7 +46,7 @@ export default async function AdminOrders() {
           {(events ?? []).map((e) => (
             <div key={e.id} className="flex flex-wrap justify-between gap-2 px-5 py-2.5">
               <span>{e.order_no ?? "—"} · {e.signature_ok ? "signature ✓" : <strong className="text-accent-ink">bad signature</strong>} · {e.processed ? "processed" : e.error ?? "not processed"}</span>
-              <span className="text-ink-2">{new Date(e.received_at).toLocaleString("en-LK", { dateStyle: "short", timeStyle: "medium" })}</span>
+              <span className="text-ink-2">{new Date(e.received_at).toLocaleString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "short", timeStyle: "medium" })}</span>
             </div>
           ))}
         </div>

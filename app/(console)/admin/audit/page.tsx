@@ -23,7 +23,7 @@ export default async function AdminAudit() {
               )}
             </span>
             <span className="shrink-0 text-ink-2">
-              {new Date(a.created_at).toLocaleString("en-LK", { dateStyle: "short", timeStyle: "medium" })}
+              {new Date(a.created_at).toLocaleString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "short", timeStyle: "medium" })}
               {a.actor_id ? ` · ${a.actor_id.slice(0, 8)}` : " · system"}
             </span>
           </div>

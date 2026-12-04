@@ -39,7 +39,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 <div className="flex flex-col">
                   <span className="text-[15px] font-semibold">{p.name ?? "Boost"}</span>
                   <span className="text-[12px] text-ink-2">
-                    {o.order_no} · {new Date(o.created_at).toLocaleDateString("en-LK", { dateStyle: "medium" })}
+                    {o.order_no} · {new Date(o.created_at).toLocaleDateString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "medium" })}
                     {o.card_mask ? ` · card ••${o.card_mask.slice(-4)}` : ""}
                   </span>
                 </div>

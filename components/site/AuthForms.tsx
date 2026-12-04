@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { Alert, Field, Spinner, Turnstile, revealFirstError } from "./forms";
+import { Alert, Field, Spinner, revealFirstError, useTurnstile } from "./forms";
+import { registerAccount, sendPasswordReset, signInWithEmail } from "@/app/(site)/(auth)/actions";
 import { profileSchema } from "@/lib/validation";
 
 /** Only same-site paths; blocks //evil.com and https://evil.com. */
@@ -103,7 +104,7 @@ export function LoginForm() {
   const next = safeNext(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [captcha, setCaptcha] = useState<string>();
+  const human = useTurnstile();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const failed = useSearchParams().get("error");
@@ -120,15 +121,10 @@ export function LoginForm() {
           e.preventDefault();
           setBusy(true);
           setError("");
-          const { error } = await createClient().auth.signInWithPassword({
-            email: email.trim().toLowerCase(),
-            password,
-            options: captcha ? { captchaToken: captcha } : undefined,
-          });
-          if (error) {
-            // One message for every failure, so the form can't be used to
-            // discover which emails have accounts.
-            setError("Email or password is incorrect.");
+          const token = await human.take();
+          const r = await signInWithEmail(email, password, token);
+          if (!r.ok) {
+            setError(r.error);
             revealFirstError();
             setBusy(false);
             return;
@@ -147,7 +143,7 @@ export function LoginForm() {
           </span>
           <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </div>
-        <Turnstile onToken={setCaptcha} />
+        {human.widget}
         <button type="submit" disabled={busy} className="btn btn-primary w-full">
           {busy && <Spinner />} Sign in
         </button>
@@ -164,7 +160,7 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [captcha, setCaptcha] = useState<string>();
+  const human = useTurnstile();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
@@ -190,28 +186,16 @@ export function RegisterForm() {
           }
 
           setBusy(true);
-          const supabase = createClient();
-          const { error: fnError } = await supabase.functions.invoke("sign-up-seller", {
-            body: {
-              email,
-              password: form.password,
-              name: parsed.data.full_name,
-              phone: parsed.data.phone,
-              phoneWhatsapp: parsed.data.phoneWhatsapp || parsed.data.phone,
-            },
-          });
-          if (fnError) {
-            setError("We couldn’t create that account. If you already have one, sign in instead.");
+          const token = await human.take();
+          const r = await registerAccount({ ...form, email }, token);
+          if (!r.ok) {
+            setError(r.error);
+            if (r.fields) setErrors(r.fields);
             revealFirstError();
             setBusy(false);
             return;
           }
-          const { error: signInError } = await supabase.auth.signInWithPassword({
-            email,
-            password: form.password,
-            options: captcha ? { captchaToken: captcha } : undefined,
-          });
-          if (signInError) {
+          if (!r.signedIn) {
             router.replace("/login?next=" + encodeURIComponent(next));
             return;
           }
@@ -231,7 +215,7 @@ export function RegisterForm() {
         <Field label="Password (8+ characters)" error={errors.password}>
           <PasswordInput value={form.password} onChange={set("password")} autoComplete="new-password" />
         </Field>
-        <Turnstile onToken={setCaptcha} />
+        {human.widget}
         <button type="submit" disabled={busy} className="btn btn-primary w-full">
           {busy && <Spinner />} Create account
         </button>
@@ -248,7 +232,8 @@ export function ForgotForm() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [captcha, setCaptcha] = useState<string>();
+  const [error, setError] = useState("");
+  const human = useTurnstile();
 
   if (sent) {
     return <Alert tone="success">If an account exists for that email, a reset link is on its way. Check your inbox.</Alert>;
@@ -259,18 +244,23 @@ export function ForgotForm() {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        await createClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-          redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-          captchaToken: captcha,
-        });
+        setError("");
+        const r = await sendPasswordReset(email, await human.take());
+        setBusy(false);
+        if (!r.ok) {
+          setError(r.error);
+          revealFirstError();
+          return;
+        }
         // Same response whether or not the email exists.
         setSent(true);
       }}
     >
+      {error && <Alert>{error}</Alert>}
       <Field label="Email">
         <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
       </Field>
-      <Turnstile onToken={setCaptcha} />
+      {human.widget}
       <button type="submit" disabled={busy} className="btn btn-primary w-full">{busy && <Spinner />} Send reset link</button>
     </form>
   );

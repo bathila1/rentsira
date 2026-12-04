@@ -36,7 +36,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                 {u.user_status === "banned" && <span className="rounded bg-ink px-1.5 text-[10px] font-bold text-canvas">BANNED</span>}
               </span>
               <span className="text-[13px] text-ink-2">
-                {u.phone ?? "no phone"} {u.phone_verified ? "· verified ✓" : "· unverified"} · {listingCount.get(u.id) ?? 0} listings · joined {u.created_at ? new Date(u.created_at).toLocaleDateString("en-LK") : "—"}
+                {u.phone ?? "no phone"} {u.phone_verified ? "· verified ✓" : "· unverified"} · {listingCount.get(u.id) ?? 0} listings · joined {u.created_at ? new Date(u.created_at).toLocaleDateString("en-LK", { timeZone: "Asia/Colombo" }) : "—"}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function Field({
   label,
@@ -141,37 +141,99 @@ declare global {
     turnstile?: {
       render: (el: HTMLElement, opts: Record<string, unknown>) => string;
       reset: (id?: string) => void;
+      remove?: (id: string) => void;
     };
   }
 }
 
-/** Cloudflare Turnstile. Renders nothing until NEXT_PUBLIC_TURNSTILE_SITE_KEY is set. */
-export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+let turnstileScript: Promise<void> | null = null;
+function loadTurnstile() {
+  turnstileScript ??= new Promise<void>((resolve, reject) => {
+    if (window.turnstile) return resolve();
+    const s = document.createElement("script");
+    s.src = TURNSTILE_SRC;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      turnstileScript = null;
+      reject(new Error("turnstile"));
+    };
+    document.head.appendChild(s);
+  });
+  return turnstileScript;
+}
+
+/**
+ * Cloudflare Turnstile bot check for a form.
+ *
+ *   const human = useTurnstile();
+ *   …{human.widget}…
+ *   const token = await human.take();   // on submit
+ *
+ * Invisible for real people ("interaction-only"): a checkbox only appears
+ * when Cloudflare is unsure. take() waits for the token if it is still being
+ * worked out, then immediately asks for a fresh one — tokens are single-use,
+ * so a retry after a wrong password or a "Resend code" still passes.
+ * Does nothing until the site key is configured.
+ */
+export function useTurnstile() {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const box = useRef<HTMLDivElement>(null);
-  const cb = useRef(onToken);
-  useEffect(() => {
-    cb.current = onToken;
-  }, [onToken]);
+  const widgetId = useRef<string | null>(null);
+  const token = useRef<string | null>(null);
+  const waiting = useRef<((t: string | undefined) => void)[]>([]);
 
   useEffect(() => {
     if (!siteKey || !box.current) return;
     const el = box.current;
-    const render = () => {
-      if (!window.turnstile || el.childElementCount) return;
-      window.turnstile.render(el, { sitekey: siteKey, callback: (t: string) => cb.current(t), theme: "auto" });
+    let cancelled = false;
+    loadTurnstile()
+      .then(() => {
+        if (cancelled || !window.turnstile || widgetId.current) return;
+        widgetId.current = window.turnstile.render(el, {
+          sitekey: siteKey,
+          appearance: "interaction-only",
+          theme: "light",
+          size: "flexible",
+          callback: (t: string) => {
+            token.current = t;
+            waiting.current.splice(0).forEach((done) => done(t));
+          },
+          "expired-callback": () => {
+            token.current = null;
+            if (widgetId.current) window.turnstile?.reset(widgetId.current);
+          },
+          "error-callback": () => {
+            token.current = null;
+          },
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (widgetId.current) window.turnstile?.remove?.(widgetId.current);
+      widgetId.current = null;
     };
-    if (window.turnstile) return render();
-    const s = document.createElement("script");
-    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    s.async = true;
-    s.onload = render;
-    document.head.appendChild(s);
   }, [siteKey]);
 
-  if (!siteKey) return null;
-  return <div ref={box} className="min-h-[65px]" />;
+  const take = useCallback(async (): Promise<string | undefined> => {
+    if (!siteKey) return undefined;
+    const t =
+      token.current ??
+      (await new Promise<string | undefined>((resolve) => {
+        waiting.current.push(resolve);
+        setTimeout(() => resolve(undefined), 20_000);
+      }));
+    token.current = null;
+    if (widgetId.current) window.turnstile?.reset(widgetId.current);
+    return t;
+  }, [siteKey]);
+
+  const widget = siteKey ? <div ref={box} className="empty:hidden" /> : null;
+  return { widget, take };
 }
+
 
 /**
  * Resizes a photo in the browser before upload: longest side 1600px, JPEG.

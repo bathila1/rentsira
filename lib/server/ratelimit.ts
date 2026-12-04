@@ -21,8 +21,9 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
   const resetAt = (windowId + 1) * windowSeconds * 1000;
   const retryAfter = Math.ceil((resetAt - now) / 1000);
 
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Upstash console names, or the names Vercel's Upstash integration adds.
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
   if (url && token) {
     try {

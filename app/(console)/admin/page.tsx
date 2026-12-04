@@ -54,7 +54,7 @@ export default async function AdminOverview() {
           {(audit.data ?? []).map((a) => (
             <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-3 text-[14px]">
               <span><span className="font-semibold">{a.action}</span> <span className="text-ink-2">{a.entity} {a.entity_id?.slice(0, 12)}</span></span>
-              <span className="text-[12px] text-ink-2">{new Date(a.created_at).toLocaleString("en-LK", { dateStyle: "short", timeStyle: "short" })}</span>
+              <span className="text-[12px] text-ink-2">{new Date(a.created_at).toLocaleString("en-LK", { timeZone: "Asia/Colombo", dateStyle: "short", timeStyle: "short" })}</span>
             </div>
           ))}
         </div>

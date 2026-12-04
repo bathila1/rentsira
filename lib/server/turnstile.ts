@@ -2,11 +2,12 @@ import "server-only";
 
 /**
  * Cloudflare Turnstile check (free, privacy-friendly CAPTCHA).
- * Active once TURNSTILE_SECRET_KEY and NEXT_PUBLIC_TURNSTILE_SITE_KEY are set;
+ * Active once the secret (CLOUDFLARE_TURNSTILE_SECRET_KEY or TURNSTILE_SECRET_KEY)
+ * and the site key (CLOUDFLARE_TURNSTILE_SITE_KEY) are set;
  * until then rate limits are the only bot defence on public forms.
  */
 export async function verifyTurnstile(token: string | null | undefined, ip: string): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY || process.env.TURNSTILE_SECRET_KEY;
   if (!secret) return true;
   if (!token || token.length > 2048) return false;
 
