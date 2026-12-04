@@ -146,50 +146,120 @@ export async function listingCard(o: { title: string; price: string; place: stri
   );
 }
 
-/** Home, sections, categories and city pages: a clean branded card. */
-export async function pageCard(o: { title: string; subtitle: string; photo?: string | null; tint?: string }) {
+const INK = "#0f172a";
+const INK_2 = "#64748b";
+
+/** The wordmark on light backgrounds. */
+function DarkLogo({ size = 44 }: { size?: number }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", fontSize: size, fontWeight: 700, letterSpacing: -1.5, color: INK }}>
+      <span>renta</span>
+      <span style={{ color: RED }}>.</span>
+      <span style={{ color: INK_2 }}>lk</span>
+    </div>
+  );
+}
+
+function Points({ items }: { items: string[] }) {
+  return (
+    <div style={{ display: "flex", gap: 26 }}>
+      {items.map((t) => (
+        <div key={t} style={{ display: "flex", alignItems: "center", gap: 10, color: INK, fontSize: 24, fontWeight: 700 }}>
+          <div style={{ display: "flex", width: 12, height: 12, borderRadius: 999, background: RED }} />
+          {t}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Light canvas with a soft brand wash towards the right. */
+function Canvas({ tint, children }: { tint: string; children: React.ReactNode }) {
+  const rgb = tint.split(" ").join(",");
+  return (
+    <div style={{ display: "flex", width: "100%", height: "100%", position: "relative", background: "#ffffff" }}>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          background: `linear-gradient(115deg, rgba(255,255,255,1) 0%, rgba(255,255,255,1) 45%, rgba(${rgb},0.10) 100%)`,
+        }}
+      />
+      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 12, background: RED, display: "flex" }} />
+      {children}
+    </div>
+  );
+}
+
+/** Rounded photo tile with a label pill, as on the home page cards. */
+function Tile({ src, label, size }: { src: string; label: string; size: number }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size, borderRadius: 28, overflow: "hidden", background: "#f1f5f9", boxShadow: "0 12px 32px rgba(15,23,42,0.16)" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} width={size} height={size} style={{ position: "absolute", inset: 0, objectFit: "cover" }} alt="" />
+      <div style={{ position: "absolute", left: 14, bottom: 14, display: "flex", background: "rgba(255,255,255,0.94)", color: INK, fontSize: 20, fontWeight: 700, padding: "6px 14px", borderRadius: 999 }}>
+        {label}
+      </div>
+    </div>
+  );
+}
+
+/** The home page: headline (one entry per line) on the left, a 2×2 grid of real category photos on the right. */
+export async function homeCard(o: { title: string[]; subtitle: string; tiles: { src: string | null; label: string }[] }) {
+  const tiles = o.tiles.filter((t): t is { src: string; label: string } => !!t.src).slice(0, 4);
+  const grid = tiles.length === 4;
+  return toJpeg(
+    new ImageResponse(
+      (
+        <Canvas tint="225 29 72">
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 0 60px 72px", width: grid ? 640 : 1100 }}>
+            <DarkLogo />
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div style={{ display: "flex", flexDirection: "column", color: INK, fontSize: grid ? 74 : 88, fontWeight: 700, letterSpacing: -3, lineHeight: 1.04 }}>
+                {o.title.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+              </div>
+              <div style={{ display: "flex", color: INK_2, fontSize: 27, lineHeight: 1.3, paddingRight: 24 }}>{o.subtitle}</div>
+            </div>
+            <Points items={["Local owners", "No booking fees"]} />
+          </div>
+          {grid && (
+            <div style={{ position: "absolute", right: 56, top: 49, display: "flex", flexWrap: "wrap", width: 516, gap: 16 }}>
+              {tiles.map((t) => (
+                <Tile key={t.label} src={t.src} label={t.label} size={250} />
+              ))}
+            </div>
+          )}
+        </Canvas>
+      ),
+      await options(),
+    ),
+  );
+}
+
+/** Sections, categories and city pages: a clean light card with one photo. */
+export async function pageCard(o: { title: string; subtitle: string; photo?: string | null; tint?: string; label?: string }) {
   const tint = o.tint ?? "225 29 72";
   return toJpeg(
     new ImageResponse(
       (
-        <div style={{ display: "flex", width: "100%", height: "100%", background: "#0b0b0c", position: "relative" }}>
-          <div
-            style={{
-              position: "absolute",
-              right: -160,
-              bottom: -220,
-              width: 720,
-              height: 720,
-              borderRadius: 999,
-              background: `radial-gradient(circle, rgba(${tint.split(" ").join(",")},0.55) 0%, rgba(0,0,0,0) 70%)`,
-              display: "flex",
-            }}
-          />
-          {o.photo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={o.photo}
-              width={440}
-              height={440}
-              style={{ position: "absolute", right: 64, top: 95, borderRadius: 40, objectFit: "cover" }}
-              alt=""
-            />
-          )}
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "56px 64px", width: o.photo ? 700 : 1100 }}>
-            <Logo />
+        <Canvas tint={tint}>
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 0 60px 72px", width: o.photo ? 660 : 1100 }}>
+            <DarkLogo />
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              <div style={{ display: "flex", color: "#fff", fontSize: 72, fontWeight: 700, letterSpacing: -2.5, lineHeight: 1.04 }}>{o.title}</div>
-              <div style={{ display: "flex", color: "rgba(255,255,255,0.7)", fontSize: 32, lineHeight: 1.3 }}>{o.subtitle}</div>
+              <div style={{ display: "flex", color: INK, fontSize: o.title.length > 34 ? 60 : 72, fontWeight: 700, letterSpacing: -2.5, lineHeight: 1.04 }}>{o.title}</div>
+              <div style={{ display: "flex", color: INK_2, fontSize: 28, lineHeight: 1.3 }}>{o.subtitle}</div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              {(o.photo ? ["Local owners", "No booking fees"] : ["Local owners", "Call or WhatsApp", "No booking fees"]).map((t) => (
-                <div key={t} style={{ display: "flex", flexShrink: 0, color: "#fff", fontSize: 20, padding: "7px 16px", borderRadius: 999, border: "1.5px solid rgba(255,255,255,0.25)" }}>
-                  {t}
-                </div>
-              ))}
-            </div>
+            <Points items={["Local owners", "Call or WhatsApp"]} />
           </div>
-        </div>
+          {o.photo && (
+            <div style={{ position: "absolute", right: 64, top: 85, display: "flex" }}>
+              <Tile src={o.photo} label={o.label ?? "renta.lk"} size={460} />
+            </div>
+          )}
+        </Canvas>
       ),
       await options(),
     ),

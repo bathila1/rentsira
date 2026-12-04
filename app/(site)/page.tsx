@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     "Sri Lanka’s rental marketplace. Rent cars, vans, wedding cars, tents, BBQ machines, JBL speakers, projectors, tools and more from local owners in every district. No booking fees.",
   alternates: { canonical: "/" },
   openGraph: {
-    images: ogImage("/og/c/home", "Rent anything in Sri Lanka on renta.lk"),
+    images: ogImage("/og/c/home.jpg", "Rent anything in Sri Lanka on renta.lk"),
     title: "Rent Anything in Sri Lanka | renta.lk",
     description: "Vehicles, camping gear, BBQ & party items, sound systems and more — from local owners, with no booking fees.",
     url: "/",

@@ -3,9 +3,11 @@ import { getDistrict, getSection, SECTIONS } from "@/lib/catalog";
 import { findCategory } from "@/lib/item-types";
 import { countFor, formatRs, getInventory, minRateFor } from "@/lib/listings";
 import { sectionImage } from "@/lib/images";
-import { pageCard, photoDataUri } from "@/lib/og";
+import { homeCard, pageCard, photoDataUri } from "@/lib/og";
 
-const SQUARE = { width: 440, height: 440 };
+const SQUARE = { width: 460, height: 460 };
+const TILE = { width: 250, height: 250 };
+const HOME_TILES = ["vehicles", "camping-gear", "bbq-party", "sound-lighting"];
 
 /**
  * Share image for the hub, a section, a category or a category × district
@@ -19,16 +21,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ parts: 
   if (rest.length) notFound();
 
   if (slug === "home" || slug === "post") {
-    return pageCard(
+    const tiles = await Promise.all(
+      HOME_TILES.map(async (s) => ({ src: await photoDataUri(sectionImage(s), TILE), label: getSection(s)?.name ?? s })),
+    );
+    return homeCard(
       slug === "home"
-        ? { title: "Rent anything in Sri Lanka", subtitle: "Vehicles, camping gear, BBQ & party items, sound, cameras, tools and more." }
-        : { title: "Post a free rental ad", subtitle: "Rent out your vehicle or anything else. Renters call you directly." },
+        ? { title: ["Rent anything", "in Sri Lanka"], subtitle: "Vehicles, camping gear, BBQ, sound, cameras and more from local owners.", tiles }
+        : { title: ["Post a free", "rental ad"], subtitle: "Rent out your vehicle or anything else. Renters call you directly.", tiles },
     );
   }
 
   const section = getSection(slug);
   if (section && !districtSlug) {
-    return pageCard({ title: `${section.name} for rent`, subtitle: section.tagline, photo: await photoDataUri(sectionImage(section.slug), SQUARE), tint: section.tint });
+    return pageCard({ title: `${section.name} for rent`, subtitle: section.tagline, photo: await photoDataUri(sectionImage(section.slug), SQUARE), tint: section.tint, label: section.name });
   }
 
   const category = await findCategory(slug);
@@ -44,5 +49,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ parts: 
     subtitle: n > 0 ? `${n} listed${from ? ` · from ${formatRs(from)}/day` : ""} · ${category.tagline}` : category.tagline,
     photo: sec ? await photoDataUri(sectionImage(sec.slug), SQUARE) : null,
     tint: sec?.tint,
+    label: sec?.name,
   });
 }

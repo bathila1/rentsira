@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     locale: "en_LK",
     type: "website",
     url: SITE_URL,
-    images: ogImage("/og/c/home", "renta.lk — rent anything in Sri Lanka"),
+    images: ogImage("/og/c/home.jpg", "renta.lk — rent anything in Sri Lanka"),
   },
   twitter: { card: "summary_large_image" },
   // Google Search Console ownership — keep permanently.
