@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import Icon from "@/components/site/Icon";
 import FormSteps from "@/components/site/FormSteps";
 import LoadingOverlay from "@/components/site/LoadingOverlay";
 import { SECTIONS } from "@/lib/catalog";
+import { useSafeBack } from "@/components/site/history";
 
 /** Fired by the "Post ad" buttons when someone is already on this page. */
 export const PICK_HINT_EVENT = "renta:post-hint";
@@ -17,7 +17,7 @@ export const PICK_HINT_EVENT = "renta:post-hint";
  * tiles — so the tiles light up and a hint says what to do.
  */
 export default function PostPicker() {
-  const router = useRouter();
+  const back = useSafeBack("/");
   const [opening, setOpening] = useState("");
   const [hint, setHint] = useState(false);
 
@@ -43,7 +43,7 @@ export default function PostPicker() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <FormSteps step={0} onBack={() => router.back()} />
+      <FormSteps step={0} onBack={back} />
 
       <h1 className="text-[20px] font-bold tracking-[-0.02em] sm:text-[24px]">What are you renting out?</h1>
 

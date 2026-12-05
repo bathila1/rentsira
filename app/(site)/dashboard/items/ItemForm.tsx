@@ -12,6 +12,7 @@ import { DISTRICTS, ITEM_CATEGORIES, SECTIONS } from "@/lib/catalog";
 import { fieldErrors, itemBase, itemRuleErrors, itemSchema, stepFieldErrors, type ItemInput } from "@/lib/validation";
 import { updateProfile, uploadPhoto } from "../actions";
 import { saveItem } from "./actions";
+import { useSafeBack } from "@/components/site/history";
 
 const MAX_PHOTOS = 10;
 const ITEM_SECTIONS = SECTIONS.filter((s) => s.slug !== "vehicles");
@@ -62,6 +63,7 @@ export default function ItemForm({
   other?: boolean;
 }) {
   const router = useRouter();
+  const back = useSafeBack("/dashboard/listings");
   const [step, setStep] = useState(0);
   const [f, setF] = useState<ItemFormState>({
     section: "", type_slug: "", new_type: "", title: "", description: "", district: "", town: "",
@@ -189,7 +191,7 @@ export default function ItemForm({
       <FormSteps
         step={step}
         onGoTo={goTo}
-        onBack={() => (step > 0 ? goTo(step - 1) : router.back())}
+        onBack={() => (step > 0 ? goTo(step - 1) : back())}
         onNext={step < 2 ? () => formRef.current?.requestSubmit() : undefined}
       />
 
@@ -399,7 +401,7 @@ export default function ItemForm({
             <Icon name="chevronLeft" size={16} stroke={2.4} /> Back
           </button>
         ) : (
-          <button type="button" onClick={() => router.back()} className="btn btn-quiet">Cancel</button>
+          <button type="button" onClick={back} className="btn btn-quiet">Cancel</button>
         )}
         <button type="submit" disabled={saving || uploading > 0} className="btn btn-primary flex-1 sm:flex-none">
           {saving && <Spinner />}

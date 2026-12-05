@@ -128,7 +128,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
       {nearArea && <p className="mt-1 text-[14px] text-ink-2">Closest first · around {nearArea.name}</p>}
 
       <div className="mt-4 max-w-3xl">
-        <SmartSearch section={section?.slug ?? ""} district={district?.slug ?? ""} size="md" />
+        <SmartSearch key={`${rawQ}|${category?.slug ?? section?.slug ?? ""}|${district?.slug ?? ""}`} section={section?.slug ?? ""} district={district?.slug ?? ""} query={rawQ || category?.plural || ""} size="md" />
       </div>
 
       {/* Minimal filters: scope chips, plus the driver toggle for vehicles. */}

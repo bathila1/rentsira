@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
   const query = typeof body?.query === "string" ? body.query.slice(0, 160) : "";
   const district = typeof body?.district === "string" && SLUG.test(body.district) ? body.district : "";
   const section = typeof body?.section === "string" && SLUG.test(body.section) ? body.section : "";
+  const districtPicked = body?.districtPicked === true;
   if (!query.trim() && !district && !section) {
     return NextResponse.json({ error: "Query required" }, { status: 400 });
   }
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   // the AI is actually needed, so plain searches spend nothing on it.
   const ai = async () => (await rateLimit(`ai:ip:${hashIp(ip)}`, AI_PER_MINUTE, 60)).ok;
   try {
-    const intent = await understand({ query, district, section }, { ai });
+    const intent = await understand({ query, district, section, districtPicked }, { ai });
     return NextResponse.json(
       { url: urlFor(intent) },
       { headers: { "Cache-Control": "no-store" } },

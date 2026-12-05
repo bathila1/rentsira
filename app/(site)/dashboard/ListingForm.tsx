@@ -13,6 +13,7 @@ import { saveListing, updateProfile, uploadPhoto } from "./actions";
 import { saveAssistedListing } from "@/app/(console)/admin/actions";
 import { WEDDING } from "@/components/site/wedding/font";
 import { RingsMark } from "@/components/site/wedding/Art";
+import { useSafeBack } from "@/components/site/history";
 
 const TYPE_LABEL: Record<(typeof VEHICLE_TYPES)[number], string> = {
   Car: "Car", Van: "Van", "Wedding Hire": "Wedding car", Bus: "Bus", Bike: "Bike",
@@ -56,6 +57,7 @@ export default function ListingForm({
   assisted?: { businesses: { id: string; name: string }[]; businessId?: string | null };
 }) {
   const router = useRouter();
+  const back = useSafeBack(assisted ? "/admin/listings" : "/dashboard/listings");
   const [step, setStep] = useState(0);
   const [f, setF] = useState<FormState>({
     type: "Car", make: "", model: "", year: "", fuel_type: "Petrol", seat_count: "5",
@@ -186,7 +188,7 @@ export default function ListingForm({
       <FormSteps
         step={step}
         onGoTo={goTo}
-        onBack={() => (step > 0 ? goTo(step - 1) : router.back())}
+        onBack={() => (step > 0 ? goTo(step - 1) : back())}
         onNext={step < 2 ? () => formRef.current?.requestSubmit() : undefined}
       />
       {wedding && (
@@ -340,7 +342,7 @@ export default function ListingForm({
             <Icon name="chevronLeft" size={16} stroke={2.4} /> Back
           </button>
         ) : (
-          <button type="button" onClick={() => router.back()} className="btn btn-quiet">Cancel</button>
+          <button type="button" onClick={back} className="btn btn-quiet">Cancel</button>
         )}
         <button type="submit" disabled={saving || uploading > 0} className="btn btn-primary flex-1 sm:flex-none">
           {saving && <Spinner />}

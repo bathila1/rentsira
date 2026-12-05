@@ -10,6 +10,7 @@ import { businessSchema, businessSlug, fieldErrors, type BusinessInput } from "@
 import { uploadPhoto } from "@/app/(site)/dashboard/actions";
 import { saveMyBusiness } from "@/app/(site)/dashboard/business/actions";
 import { adminSaveBusiness } from "@/app/(console)/admin/actions";
+import { useSafeBack } from "./history";
 
 type State = { [K in keyof BusinessInput]: string };
 
@@ -22,6 +23,7 @@ const EMPTY: State = { name: "", slug: "", tagline: "", about: "", logo_url: "",
  */
 export default function BusinessForm({ initial, admin }: { initial?: Partial<State>; admin?: { id: string | null } }) {
   const router = useRouter();
+  const back = useSafeBack(admin ? "/admin/businesses" : "/dashboard");
   const [f, setF] = useState<State>({ ...EMPTY, ...initial });
   const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -160,7 +162,7 @@ export default function BusinessForm({ initial, admin }: { initial?: Partial<Sta
       </section>
 
       <div className="sticky bottom-0 z-30 -mx-5 flex justify-end gap-3 border-t border-line-strong bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(0,0,0,0.08)] sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:pb-3">
-        <button type="button" onClick={() => router.back()} className="btn btn-quiet">Cancel</button>
+        <button type="button" onClick={back} className="btn btn-quiet">Cancel</button>
         <button type="submit" disabled={saving || !!uploading} className="btn btn-primary flex-1 sm:flex-none">
           {saving && <Spinner />} {admin ? "Save page" : initial?.slug ? "Save changes" : "Send for approval"}
         </button>

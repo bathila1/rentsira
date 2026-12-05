@@ -34,7 +34,8 @@ const PRICE = /\b(?:under|below|less than|max|upto|up to|within)\s*(?:rs\.?|lkr)
  * never invent a page.
  */
 export async function understand(
-  input: { query: string; district?: string; section?: string },
+  /** districtPicked: the person chose the district in the picker, so it beats a place named in the text. */
+  input: { query: string; district?: string; section?: string; districtPicked?: boolean },
   // `ai` may be a function: it is only asked (e.g. a rate-limit check) when
   // the rules found nothing and the model is actually about to be called.
   { ai = true }: { ai?: boolean | (() => Promise<boolean>) } = {},
@@ -52,7 +53,8 @@ export async function understand(
   const parsed = parseSearchText(text, approved);
   let category = parsed.category;
   let section = parsed.section ?? (input.section ? getSection(input.section) : null);
-  let district = parsed.district ?? (input.district ? getDistrict(input.district) : null);
+  const picked = input.district ? getDistrict(input.district) : null;
+  let district = input.districtPicked ? picked : (parsed.district ?? picked);
 
   // A category from another section than the page we're on still wins: the
   // person typed it explicitly.
@@ -61,7 +63,7 @@ export async function understand(
     if (guess) {
       category = getCategory(guess.category ?? "", approved);
       if (category) section = getSection(category.section);
-      if (!district && guess.district) district = getDistrict(guess.district);
+      if (!district && !input.districtPicked && guess.district) district = getDistrict(guess.district);
     }
   }
 

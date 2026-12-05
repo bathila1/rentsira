@@ -29,10 +29,13 @@ export default function SmartSearch({
   examples = DEFAULT_EXAMPLES,
   autoFocus = false,
   district: initialDistrict = "",
+  query: initialQuery = "",
   size = "lg",
   filters = true,
 }: {
   section?: string;
+  /** What was searched, shown in the box (the search results page). */
+  query?: string;
   examples?: readonly string[];
   autoFocus?: boolean;
   district?: string;
@@ -45,8 +48,11 @@ export default function SmartSearch({
   // Refining a search replaces the history entry, so Back leaves search
   // instead of stepping through every filter change.
   const go = (url: string) => (pathname === "/search" ? router.replace(url) : router.push(url));
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [district, setDistrict] = useState(initialDistrict);
+  // Chosen in the picker (not just the page's district): it beats a place
+  // named in the text.
+  const [picked, setPicked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -61,19 +67,23 @@ export default function SmartSearch({
     return () => clearInterval(t);
   }, [focused, q, examples.length]);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const query = q.trim();
     if (!query && !district && !section) {
       input.current?.focus();
       return;
     }
+    void run(query, district, picked);
+  }
+
+  async function run(query: string, district: string, districtPicked: boolean) {
     setBusy(true);
     try {
       const res = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, district, section }),
+        body: JSON.stringify({ query, district, section, districtPicked }),
       });
       const data = (await res.json().catch(() => null)) as { url?: string } | null;
       if (res.ok && data?.url && data.url.startsWith("/")) {
@@ -141,7 +151,13 @@ export default function SmartSearch({
           <select
             name="district"
             value={district}
-            onChange={(e) => setDistrict(e.target.value)}
+            onChange={(e) => {
+              // Picking a place searches straight away, with whatever is typed.
+              const value = e.target.value;
+              setDistrict(value);
+              setPicked(true);
+              if (q.trim() || value || section) void run(q.trim(), value, true);
+            }}
             className="chip h-9 cursor-pointer appearance-none pr-8 pl-8 text-[14px]"
           >
             <option value="">All Sri Lanka</option>
