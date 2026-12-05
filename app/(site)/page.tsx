@@ -4,6 +4,8 @@ import Icon from "@/components/site/Icon";
 import SmartSearch from "@/components/site/SmartSearch";
 import RotatingWord from "@/components/site/RotatingWord";
 import HubCards from "@/components/site/HubCards";
+import WeddingFeature from "@/components/site/wedding/WeddingFeature";
+import LatestListings from "@/components/site/LatestListings";
 import FreeBanner from "@/components/site/FreeBanner";
 import FlagLK from "@/components/site/FlagLK";
 import SeoLinks from "@/components/site/SeoLinks";
@@ -80,6 +82,11 @@ export default async function HubPage() {
         />
       </section>
 
+      {/* ─── The Wedding Collection ─── */}
+      <section aria-label="Wedding cars" className="wrap mt-4 sm:mt-5">
+        <WeddingFeature />
+      </section>
+
       {/* ─── Owners ─── */}
       <section className="wrap mt-10">
         <Link
@@ -98,6 +105,9 @@ export default async function HubPage() {
           <Icon name="arrowRight" size={20} stroke={2.2} className="shrink-0 text-ink-2 transition group-hover:translate-x-0.5 group-hover:text-accent" />
         </Link>
       </section>
+
+      {/* ─── Just listed: proof the site is busy ─── */}
+      <LatestListings />
 
       <SeoLinks inventory={inventory} extra={approved} />
 

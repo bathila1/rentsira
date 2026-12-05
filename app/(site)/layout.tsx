@@ -10,6 +10,8 @@ import FooterGate from "@/components/site/FooterGate";
 import NavProgress from "@/components/site/NavProgress";
 import SessionKeeper from "@/components/site/SessionKeeper";
 import ErrorRevealer from "@/components/site/ErrorRevealer";
+import WelcomeVideo from "@/components/site/WelcomeVideo";
+import { getWelcomeVideo } from "@/lib/welcome";
 import { Suspense } from "react";
 import { ogImage } from "@/lib/og";
 import { SITE_URL, organizationJsonLd, websiteJsonLd } from "@/utils/seo";
@@ -57,7 +59,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: true },
 };
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const welcome = await getWelcomeVideo();
   return (
     <html lang="en-LK" className={geist.variable}>
       <head>
@@ -83,6 +86,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <TabBar />
         <SessionKeeper />
         <ErrorRevealer />
+        {welcome && <WelcomeVideo src={welcome} />}
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics />
       </body>

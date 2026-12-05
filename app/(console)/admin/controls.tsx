@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/site/forms";
-import { moderateItem, moderateListing, reviewItemType, updateProduct, updateSettings } from "./actions";
+import { moderateBusiness, moderateItem, moderateListing, reviewItemType, updateProduct, updateSettings } from "./actions";
 
 type Result = { ok: boolean; error?: string };
 
@@ -13,11 +13,14 @@ export function AdminButton({
   label,
   tone = "quiet",
   confirm,
+  redirectTo,
 }: {
   action: () => Promise<Result>;
   label: string;
   tone?: "quiet" | "primary" | "danger";
   confirm?: string;
+  /** Where to go after it worked (e.g. back to the list after a delete). */
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -37,6 +40,7 @@ export function AdminButton({
             const r = await action();
             setArmed(false);
             if (!r.ok) setError(r.error ?? "Failed");
+            else if (redirectTo) return router.replace(redirectTo);
             router.refresh();
           });
         }}
@@ -49,7 +53,7 @@ export function AdminButton({
   );
 }
 
-export function RejectForm({ listingId, kind = "vehicle" }: { listingId: string; kind?: "vehicle" | "item" }) {
+export function RejectForm({ listingId, kind = "vehicle" }: { listingId: string; kind?: "vehicle" | "item" | "business" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -61,7 +65,7 @@ export function RejectForm({ listingId, kind = "vehicle" }: { listingId: string;
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          await (kind === "item" ? moderateItem : moderateListing)(listingId, "reject", reason);
+          await (kind === "item" ? moderateItem : kind === "business" ? moderateBusiness : moderateListing)(listingId, "reject", reason);
           setOpen(false);
           router.refresh();
         });

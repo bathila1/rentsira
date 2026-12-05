@@ -196,3 +196,33 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+/** A business page (/b/<slug>). Photos are checked to be ours on the server. */
+export const businessSchema = z.object({
+  name: plain(80).pipe(z.string().min(2, "Enter the business name")),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/, "3–60 letters, numbers or dashes"),
+  tagline: plain(120),
+  about: plain(2000),
+  logo_url: z.union([z.literal(""), z.string().url().max(500)]),
+  cover_url: z.union([z.literal(""), z.string().url().max(500)]),
+  phone: slMobile,
+  whatsapp: z.union([z.literal(""), slMobile]),
+  district: plain(40).pipe(z.string().min(1, "Choose a district")),
+  address: plain(200),
+});
+export type BusinessInput = z.input<typeof businessSchema>;
+
+/** "Rent a Car PVT Ltd" → "rent-a-car-pvt-ltd" */
+export function businessSlug(name: string) {
+  return name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+}

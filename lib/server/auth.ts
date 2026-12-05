@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { createUserClient } from "./supabase";
+import { createServiceClient, createUserClient } from "./supabase";
 
 export type Profile = {
   id: string;
@@ -34,13 +34,26 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
   return { id: sub, email: typeof data.claims.email === "string" ? data.claims.email : undefined };
 });
 
+/**
+ * The signed-in person's profile, by the id getUser() verified.
+ *
+ * Read with the server key, not the visitor's session: the id is already
+ * proven, and a session read can come back empty for a moment while the
+ * login token refreshes — which used to send admins to "No access". A failed
+ * read is retried once, then thrown (an error page with "Try again"), never
+ * mistaken for "this person isn't an admin".
+ */
 export const getProfile = cache(async (userId: string): Promise<Profile | null> => {
-  const supabase = await createUserClient();
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, full_name, phone, phoneWhatsapp, phone_verified, user_role, user_status, created_at")
-    .eq("id", userId)
-    .maybeSingle();
+  const db = createServiceClient();
+  const read = () =>
+    db
+      .from("profiles")
+      .select("id, full_name, phone, phoneWhatsapp, phone_verified, user_role, user_status, created_at")
+      .eq("id", userId)
+      .maybeSingle();
+  let { data, error } = await read();
+  if (error) ({ data, error } = await read());
+  if (error) throw new Error("Couldn’t load your account. Please try again.");
   return (data as Profile) ?? null;
 });
 

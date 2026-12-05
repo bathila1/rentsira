@@ -101,7 +101,9 @@ function toListing(r: Row, approved: Category[]): Listing {
   };
 }
 
-export type ItemQuery = Omit<ListingQuery, "withDriver"> & {
+export type ItemQuery = Omit<ListingQuery, "withDriver" | "business"> & {
+  /** One owner's ads (their business page). */
+  ownerId?: string;
   /** A whole section ("camping-gear") instead of one type. */
   section?: string | null;
 };
@@ -111,6 +113,7 @@ export async function findItems(query: ItemQuery): Promise<{ items: Listing[]; t
   const offset = Math.max(query.offset ?? 0, 0);
 
   let req = createPublicClient().from(VIEW).select(COLUMNS, { count: "exact" });
+  if (query.ownerId) req = req.eq("owner_id", query.ownerId);
   if (query.category) req = req.eq("type_slug", query.category.slug);
   else if (query.section) req = req.eq("section", query.section);
   if (query.district) req = req.ilike("district", query.district.name.replace(/[\\%_]/g, (c) => "\\" + c));
@@ -124,7 +127,7 @@ export async function findItems(query: ItemQuery): Promise<{ items: Listing[]; t
   }
 
   const [{ data, count, error }, approved] = await Promise.all([
-    req.order("boost_rank", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + limit - 1),
+    (query.sort === "latest" ? req : req.order("boost_rank", { ascending: false })).order("created_at", { ascending: false }).range(offset, offset + limit - 1),
     getApprovedItemTypes(),
   ]);
   if (error) return { items: [], total: 0 };

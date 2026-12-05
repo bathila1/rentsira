@@ -6,6 +6,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/server/auth";
 import { createServiceClient } from "@/lib/server/supabase";
 import { audit } from "@/lib/server/audit";
+import { isAllowedVideoUrl } from "@/lib/welcome";
+import { PHOTO_BUCKET } from "@/lib/server/supabase";
+import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
+import { CONFIRM_DAYS, newConfirmToken, publishAssisted, sendConfirmation } from "@/lib/server/assisted";
+import { businessSchema, fieldErrors, listingSchema, slMobile, type BusinessInput, type ListingInput } from "@/lib/validation";
+import { checkSlug } from "@/app/(site)/dashboard/business/actions";
 import { ALL_CATEGORIES, getCategory, getSection, itemSynonyms, slugify } from "@/lib/catalog";
 
 /**
@@ -304,4 +310,223 @@ export async function reviewItemType(typeId: string, input: z.input<typeof typeR
 async function approvedType(db: ReturnType<typeof createServiceClient>, slug: string) {
   const { data } = await db.from("item_types").select("slug, section").eq("slug", slug).eq("status", "approved").maybeSingle();
   return data ? { slug: data.slug as string, section: data.section as string, kind: "item" as const } : null;
+}
+
+// ─── Welcome video (Settings) ───────────────────────────────
+
+const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm" };
+
+/**
+ * A one-time signed URL the admin's browser uploads the video to directly —
+ * videos are far bigger than a server action may carry (4.5 MB on Vercel).
+ */
+export async function welcomeUploadUrl(type: string, size: number): Promise<{ ok: true; path: string; token: string; url: string } | { ok: false; error: string }> {
+  const { user } = await requireAdmin();
+  const ext = VIDEO_TYPES[type];
+  if (!ext) return { ok: false, error: "Use an MP4 or WebM video." };
+  if (!(size > 0) || size > 50 * 1024 * 1024) return { ok: false, error: "The video must be under 50 MB. Export it at 720p to make it smaller." };
+  const path = `welcome/${Date.now()}.${ext}`;
+  const db = createServiceClient();
+  const { data, error } = await db.storage.from("site-media").createSignedUploadUrl(path);
+  if (error || !data) {
+    return { ok: false, error: /bucket/i.test(error?.message ?? "") ? "Run the 20261210 migration in Supabase first (it creates the video bucket)." : "Couldn’t start the upload. Try again." };
+  }
+  await audit(user.id, "welcome.upload", "settings", "1", { path });
+  return { ok: true, path: data.path, token: data.token, url: db.storage.from("site-media").getPublicUrl(path).data.publicUrl };
+}
+
+export async function updateWelcomeVideo(input: { enabled: boolean; url: string }): Promise<Result> {
+  const { user } = await requireAdmin();
+  const url = input.url.trim();
+  if (url && !isAllowedVideoUrl(url)) return { ok: false, error: "Upload the video here, or use a path like /videos/guide.mp4 from the site’s public folder." };
+  if (input.enabled && !url) return { ok: false, error: "Add a video before switching it on." };
+  const patch = { welcome_video_enabled: !!input.enabled, welcome_video_url: url || null, updated_at: new Date().toISOString(), updated_by: user.id };
+  const { error } = await createServiceClient().from("site_settings").update(patch).eq("id", 1);
+  if (error) return { ok: false, error: /column/i.test(error.message) ? "Run the 20261210 migration in Supabase first." : error.message };
+  await audit(user.id, "welcome.update", "settings", "1", { enabled: patch.welcome_video_enabled, url: patch.welcome_video_url });
+  refreshPublicData();
+  return { ok: true };
+}
+
+// ─── Ads posted for a customer ──────────────────────────────
+
+const customerSchema = z.object({
+  name: z.string().trim().min(2, "Enter the customer’s name").max(80),
+  phone: slMobile,
+});
+
+/**
+ * Create or edit an ad on a customer's behalf. New ads wait as
+ * `awaiting_owner` and the customer is texted a link to publish them.
+ * Editing a waiting ad and changing the phone sends a fresh link.
+ */
+export async function saveAssistedListing(
+  listingId: string | null,
+  input: ListingInput,
+  customer: { name: string; phone: string },
+  businessId: string | null,
+): Promise<{ ok: true; id: string; smsError?: string } | { ok: false; error: string; fields?: Record<string, string> }> {
+  const { user } = await requireAdmin();
+  const parsed = listingSchema.safeParse(input);
+  const who = customerSchema.safeParse(customer);
+  if (!parsed.success || !who.success) {
+    const fields = {
+      ...(parsed.success ? {} : fieldErrors(parsed.error)),
+      ...(who.success ? {} : Object.fromEntries(Object.entries(fieldErrors(who.error)).map(([k, v]) => [k === "name" ? "full_name" : k, v]))),
+    };
+    return { ok: false, error: "Check the highlighted fields.", fields };
+  }
+  if (businessId && !id.safeParse(businessId).success) return { ok: false, error: "Pick a business page from the list." };
+  const bucket = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  if (!parsed.data.image_urls.every((u) => u.startsWith(bucket))) return { ok: false, error: "Upload the photos here, not from links." };
+
+  const db = createServiceClient();
+  const row = {
+    ...parsed.data,
+    manual_seller_name: who.data.name,
+    manual_seller_phone: who.data.phone,
+    business_id: businessId,
+  };
+
+  if (listingId) {
+    if (!id.safeParse(listingId).success) return { ok: false, error: "Ad not found." };
+    const { data: existing } = await db.from("uploaded_rent_vehicles").select("seller_id, status").eq("id", listingId).maybeSingle();
+    if (!existing) return { ok: false, error: "Ad not found." };
+    if (existing.seller_id) return { ok: false, error: "This ad belongs to an owner’s account — they edit it from their dashboard." };
+    const { error } = await db.from("uploaded_rent_vehicles").update(row).eq("id", listingId);
+    if (error) return { ok: false, error: /business_id/.test(error.message) ? "Run the 20261210 migration in Supabase first." : error.message };
+
+    let smsError: string | undefined;
+    const { data: conf } = await db.from("ad_confirmations").select("phone, confirmed_at").eq("listing_id", listingId).maybeSingle();
+    if (conf) {
+      const changed = conf.phone !== who.data.phone;
+      await db
+        .from("ad_confirmations")
+        .update({
+          phone: who.data.phone,
+          name: who.data.name,
+          ...(changed && !conf.confirmed_at ? { token: newConfirmToken(), expires_at: new Date(Date.now() + CONFIRM_DAYS * 864e5).toISOString() } : {}),
+        })
+        .eq("listing_id", listingId);
+      if (changed && existing.status === "awaiting_owner") {
+        const sent = await sendConfirmation(listingId);
+        if (!sent.ok) smsError = sent.error;
+      }
+    }
+    await audit(user.id, "assisted.update", "listing", listingId, { phone: who.data.phone });
+    refresh();
+    return { ok: true, id: listingId, smsError };
+  }
+
+  const { data, error } = await db
+    .from("uploaded_rent_vehicles")
+    .insert({ ...row, seller_id: null, status: "awaiting_owner" })
+    .select("id")
+    .single();
+  if (error || !data) {
+    return { ok: false, error: /business_id|status_check|awaiting/.test(error?.message ?? "") ? "Run the 20261210 migration in Supabase first." : "Couldn’t save the ad. Try again." };
+  }
+  const { error: cErr } = await db.from("ad_confirmations").insert({
+    listing_id: data.id,
+    phone: who.data.phone,
+    name: who.data.name,
+    token: newConfirmToken(),
+    expires_at: new Date(Date.now() + CONFIRM_DAYS * 864e5).toISOString(),
+    created_by: user.id,
+  });
+  if (cErr) {
+    await db.from("uploaded_rent_vehicles").delete().eq("id", data.id);
+    return { ok: false, error: "Couldn’t prepare the confirmation link. Run the 20261210 migration in Supabase first." };
+  }
+  await audit(user.id, "assisted.create", "listing", data.id, { phone: who.data.phone, business: businessId });
+  const sent = await sendConfirmation(data.id);
+  return { ok: true, id: data.id, smsError: sent.ok ? undefined : sent.error };
+}
+
+/** New link (the old one stops working) + text it again. */
+export async function resendConfirmation(listingId: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (!id.safeParse(listingId).success) return { ok: false, error: "Ad not found." };
+  const limit = await rateLimit(`assisted-resend:${listingId}`, 5, 60 * 60);
+  if (!limit.ok) return { ok: false, error: tooManyMessage(limit.retryAfter) };
+  const db = createServiceClient();
+  const { data } = await db
+    .from("ad_confirmations")
+    .update({ token: newConfirmToken(), expires_at: new Date(Date.now() + CONFIRM_DAYS * 864e5).toISOString(), declined_at: null })
+    .eq("listing_id", listingId)
+    .is("confirmed_at", null)
+    .select("id")
+    .maybeSingle();
+  if (!data) return { ok: false, error: "This ad is already confirmed." };
+  await db.from("uploaded_rent_vehicles").update({ status: "awaiting_owner", reject_reason: null }).eq("id", listingId).in("status", ["awaiting_owner", "rejected"]);
+  await audit(user.id, "assisted.resend", "listing", listingId, {});
+  const sent = await sendConfirmation(listingId);
+  return sent.ok ? { ok: true } : sent;
+}
+
+/** The customer said yes on the phone: publish without the link. */
+export async function confirmForCustomer(listingId: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (!id.safeParse(listingId).success) return { ok: false, error: "Ad not found." };
+  const r = await publishAssisted(listingId, "admin");
+  if (!r.ok) return r;
+  await audit(user.id, "assisted.confirm", "listing", listingId, {});
+  refresh();
+  return { ok: true };
+}
+
+// ─── Business pages ─────────────────────────────────────────
+
+/**
+ * Create a page for a customer (no account yet — it moves to them when they
+ * sign up and verify the page's phone number), or edit any page.
+ */
+export async function adminSaveBusiness(businessId: string | null, input: BusinessInput): Promise<{ ok: true; id: string; slug: string } | { ok: false; error: string; fields?: Record<string, string> }> {
+  const { user } = await requireAdmin();
+  const parsed = businessSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
+  const v = parsed.data;
+  const bucket = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  if ((v.logo_url && !v.logo_url.startsWith(bucket)) || (v.cover_url && !v.cover_url.startsWith(bucket))) return { ok: false, error: "Upload the photos here." };
+  if (businessId && !id.safeParse(businessId).success) return { ok: false, error: "Page not found." };
+  const taken = await checkSlug(v.slug, businessId);
+  if (taken) return { ok: false, error: taken, fields: { slug: taken } };
+
+  const row = {
+    name: v.name, slug: v.slug, tagline: v.tagline || null, about: v.about || null,
+    logo_url: v.logo_url || null, cover_url: v.cover_url || null, phone: v.phone, whatsapp: v.whatsapp || null,
+    district: v.district, address: v.address || null, updated_at: new Date().toISOString(),
+  };
+  const db = createServiceClient();
+  const res = businessId
+    ? await db.from("businesses").update(row).eq("id", businessId).select("id").single()
+    : await db.from("businesses").insert({ ...row, status: "active" }).select("id").single();
+  if (res.error || !res.data) return { ok: false, error: "Couldn’t save the page. Is the 20261210 migration run?" };
+  await audit(user.id, businessId ? "business.update" : "business.create", "business", res.data.id, { slug: v.slug });
+  refresh();
+  return { ok: true, id: res.data.id, slug: v.slug };
+}
+
+export async function moderateBusiness(
+  businessId: string,
+  action: "approve" | "reject" | "pause" | "delete" | "verify" | "unverify",
+  reason = "",
+): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (!id.safeParse(businessId).success) return { ok: false, error: "Page not found." };
+  const db = createServiceClient();
+  const patch =
+    action === "approve" ? { status: "active", reject_reason: null }
+    : action === "pause" ? { status: "paused" }
+    : action === "reject" ? { status: "rejected", reject_reason: reason.trim().slice(0, 300) || "Doesn’t meet our page rules." }
+    : action === "verify" ? { verified: true }
+    : action === "unverify" ? { verified: false }
+    : null;
+  const { error } = patch
+    ? await db.from("businesses").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", businessId)
+    : await db.from("businesses").delete().eq("id", businessId);
+  if (error) return { ok: false, error: error.message };
+  await audit(user.id, `business.${action}`, "business", businessId, reason ? { reason } : {});
+  refresh();
+  return { ok: true };
 }

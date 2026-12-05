@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/admin", label: "Overview", icon: "grid", exact: true },
   { href: "/admin/listings", label: "Vehicle ads", icon: "car" },
   { href: "/admin/items", label: "Item ads & types", icon: "tent" },
+  { href: "/admin/businesses", label: "Business pages", icon: "store" },
   { href: "/admin/users", label: "Users", icon: "user" },
   { href: "/admin/enquiries", label: "Requests", icon: "chat" },
   { href: "/admin/messages", label: "Contact messages", icon: "phone" },

@@ -141,7 +141,7 @@ export default function RequestForm({
 
       {step === 1 && (
         <div className="card flex flex-col gap-5 p-5 sm:p-7">
-          <h2 className="text-[19px] font-semibold tracking-[-0.015em]">Your trip</h2>
+          <h2 className="text-[19px] font-semibold tracking-[-0.015em]">{wedding ? "Your wedding day" : "Your trip"}</h2>
 
           {!listingId && (
             <Field label="What do you need?" error={errors.category}>

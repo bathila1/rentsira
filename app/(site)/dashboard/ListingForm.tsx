@@ -10,6 +10,9 @@ import { Alert, Field, Segmented, Spinner, compressImage, revealFirstError, scro
 import { DISTRICTS } from "@/lib/catalog";
 import { FUEL_TYPES, VEHICLE_TYPES, listingSchema, fieldErrors, type ListingInput } from "@/lib/validation";
 import { saveListing, updateProfile, uploadPhoto } from "./actions";
+import { saveAssistedListing } from "@/app/(console)/admin/actions";
+import { WEDDING } from "@/components/site/wedding/font";
+import { RingsMark } from "@/components/site/wedding/Art";
 
 const TYPE_LABEL: Record<(typeof VEHICLE_TYPES)[number], string> = {
   Car: "Car", Van: "Van", "Wedding Hire": "Wedding car", Bus: "Bus", Bike: "Bike",
@@ -43,10 +46,14 @@ export default function ListingForm({
   id,
   initial,
   profile = { name: "", phone: "" },
+  assisted,
 }: {
   id: string | null;
   initial?: Partial<FormState>;
+  /** The owner's contact — or, in admin mode, the customer's. */
   profile?: { name: string; phone: string };
+  /** Admin posting for a customer: the customer confirms by a texted link. */
+  assisted?: { businesses: { id: string; name: string }[]; businessId?: string | null };
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -57,6 +64,7 @@ export default function ListingForm({
   });
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
+  const [businessId, setBusinessId] = useState(assisted?.businessId ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(0);
@@ -64,6 +72,8 @@ export default function ListingForm({
   const fileInput = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
+  // Wedding cars get the gold Wedding Collection look while you post them.
+  const wedding = f.type === "Wedding Hire";
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((p) => ({ ...p, [k]: v }));
   const input = (k: keyof FormState) => ({
     value: String(f[k] ?? ""),
@@ -137,6 +147,18 @@ export default function ListingForm({
     }
     setErrors({});
     start(async () => {
+      if (assisted) {
+        const r = await saveAssistedListing(id, payload(), { name, phone }, businessId || null);
+        if (!r.ok) {
+          setError(r.error);
+          if (r.fields) setErrors(r.fields);
+          revealFirstError(formRef.current);
+          return;
+        }
+        router.push(`/admin/listings/${r.id}${r.smsError ? `?sms=${encodeURIComponent(r.smsError)}` : id ? "" : "?sms=sent"}`);
+        router.refresh();
+        return;
+      }
       // Renters need a number to call: save it first if it's new or changed.
       if (!profile.phone || name !== profile.name || phone !== profile.phone) {
         const p = await updateProfile({ full_name: name, phone, phoneWhatsapp: "" });
@@ -160,13 +182,24 @@ export default function ListingForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-6" noValidate>
+    <form ref={formRef} onSubmit={submit} className={`flex flex-col gap-6 ${wedding ? WEDDING : ""}`} noValidate>
       <FormSteps
         step={step}
         onGoTo={goTo}
         onBack={() => (step > 0 ? goTo(step - 1) : router.back())}
         onNext={step < 2 ? () => formRef.current?.requestSubmit() : undefined}
       />
+      {wedding && (
+        <div className="wed-night wed-sheen flex items-center gap-4 overflow-hidden rounded-[24px] px-5 py-4 [animation:card-in_.35s_ease-out] sm:px-6">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[rgb(214_180_106/0.16)] text-[#e9d39a]">
+            <RingsMark size={22} />
+          </span>
+          <span className="relative z-[2] flex flex-col">
+            <span className="font-wed text-[22px] leading-tight text-[#f6efe0]">The Wedding Collection</span>
+            <span className="text-[13px] leading-snug text-[#e9e0cc]/70">Your ad gets the gold wedding look, and couples browsing wedding cars find it.</span>
+          </span>
+        </div>
+      )}
       {error && <Alert>{error}</Alert>}
 
       {/* ─── Step 1: what ─── */}
@@ -181,7 +214,7 @@ export default function ListingForm({
                   type="button"
                   role="radio"
                   aria-checked={f.type === t}
-                  onClick={() => set("type", t)}
+                  onClick={() => setF((p) => ({ ...p, type: t, ...(t === "Wedding Hire" ? { with_driver: true } : {}) }))}
                   className={`chip ${f.type === t ? "chip-active" : ""}`}
                 >
                   {TYPE_LABEL[t]}
@@ -253,16 +286,20 @@ export default function ListingForm({
               options={[{ value: "no", label: "Self-drive" }, { value: "yes", label: "With driver" }]}
             />
           </div>
-          <Field label="Per day (Rs)" error={errors.daily_rate}><input {...input("daily_rate")} inputMode="numeric" placeholder="8500" className="field" /></Field>
-          <Field label="Per week · optional" error={errors.weekly_rate}><input {...input("weekly_rate")} inputMode="numeric" className="field" /></Field>
-          <Field label="Per month · optional" error={errors.monthly_rate}><input {...input("monthly_rate")} inputMode="numeric" className="field" /></Field>
+          <Field label={wedding ? "Wedding package (Rs)" : "Per day (Rs)"} error={errors.daily_rate}><input {...input("daily_rate")} inputMode="numeric" placeholder={wedding ? "25000" : "8500"} className="field" /></Field>
+          {!wedding && (
+            <>
+              <Field label="Per week · optional" error={errors.weekly_rate}><input {...input("weekly_rate")} inputMode="numeric" className="field" /></Field>
+              <Field label="Per month · optional" error={errors.monthly_rate}><input {...input("monthly_rate")} inputMode="numeric" className="field" /></Field>
+            </>
+          )}
         </section>
       )}
 
       {/* ─── Step 3: where + contact ─── */}
       {step === 2 && (
         <section className="card grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
-          <h2 className="text-[19px] font-semibold tracking-[-0.015em] sm:col-span-2">Where, and how renters reach you</h2>
+          <h2 className="text-[19px] font-semibold tracking-[-0.015em] sm:col-span-2">{assisted ? "Where, and the customer" : "Where, and how renters reach you"}</h2>
           <Field label="District" error={errors.district}>
             <select {...input("district")} className="field cursor-pointer">
               <option value="">Choose district</option>
@@ -277,13 +314,21 @@ export default function ListingForm({
               center={DISTRICTS.find((d) => d.name === f.district) ?? null}
             />
           </div>
-          <Field label="Your name" error={errors.full_name}>
+          <Field label={assisted ? "Customer’s name" : "Your name"} error={errors.full_name}>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field" autoComplete="name" />
           </Field>
-          <Field label="Mobile number" error={errors.phone} hint="Shown on your ad for calls and WhatsApp.">
+          <Field label={assisted ? "Customer’s mobile" : "Mobile number"} error={errors.phone} hint={assisted ? "Shown on the ad. We text them a link to check and publish it." : "Shown on your ad for calls and WhatsApp."}>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="077 123 4567" className="field" autoComplete="tel" />
           </Field>
-          <Field label="Description (optional)" error={errors.description} className="sm:col-span-2" hint="Mileage limit, extra-km rate, deposit, what’s included.">
+          {assisted && (
+            <Field label="Business page (optional)" hint="Show this ad on a business’s page too." className="sm:col-span-2">
+              <select value={businessId} onChange={(e) => setBusinessId(e.target.value)} className="field cursor-pointer">
+                <option value="">None</option>
+                {assisted.businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="Description (optional)" error={errors.description} className="sm:col-span-2" hint={wedding ? "Decorations, chauffeur, hours included, extra-hour rate and advance." : "Mileage limit, extra-km rate, deposit, what’s included."}>
             <textarea {...input("description")} rows={4} maxLength={2000} className="field h-auto py-3 leading-relaxed" />
           </Field>
         </section>
@@ -299,7 +344,7 @@ export default function ListingForm({
         )}
         <button type="submit" disabled={saving || uploading > 0} className="btn btn-primary flex-1 sm:flex-none">
           {saving && <Spinner />}
-          {step < 2 ? "Next" : id ? "Save changes" : "Post my ad"}
+          {step < 2 ? "Next" : id ? "Save changes" : assisted ? "Send to customer" : "Post my ad"}
           {step < 2 && <Icon name="chevronRight" size={16} stroke={2.4} />}
         </button>
       </div>

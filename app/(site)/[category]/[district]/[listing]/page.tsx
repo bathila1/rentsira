@@ -21,6 +21,11 @@ import {
 import { absoluteUrl, breadcrumbJsonLd, listingJsonLd } from "@/utils/seo";
 import { ogImage } from "@/lib/og";
 import { settingsData } from "@/settings";
+import { WEDDING } from "@/components/site/wedding/font";
+import { RingsMark } from "@/components/site/wedding/Art";
+import WeddingCard from "@/components/site/wedding/WeddingCard";
+import Image from "next/image";
+import { getBusinessForListing } from "@/lib/business";
 
 export const revalidate = 600;
 export const dynamicParams = true;
@@ -83,10 +88,13 @@ export default async function ListingRoute({ params }: Params) {
   if (`/${p.category}/${p.district}/${p.listing}` !== l.url) permanentRedirect(l.url);
 
   const isItem = l.kind === "item";
+  // Wedding cars keep the gold "Wedding Collection" look from their landing page.
+  const wedding = l.category.slug === "wedding-car-rent";
   const find = isItem ? findItems : findListings;
-  const [owner, similar] = await Promise.all([
+  const [owner, similar, business] = await Promise.all([
     getOwnerContact(l),
     l.district ? find({ category: l.category, district: l.district, limit: 5 }) : find({ category: l.category, limit: 5 }),
+    getBusinessForListing(l).catch(() => null),
   ]);
   const section = getSection(l.category.section);
   const more = similar.items.filter((x) => x.id !== l.id).slice(0, 4);
@@ -96,7 +104,7 @@ export default async function ListingRoute({ params }: Params) {
     `Hi! I saw your ${l.title} on renta.lk (${absoluteUrl(l.url)}). Is it available?`,
   );
   const rates = [
-    l.dailyRate && { label: "Day", unit: "day", value: l.dailyRate },
+    l.dailyRate && (wedding ? { label: "Package", unit: "package", value: l.dailyRate } : { label: "Day", unit: "day", value: l.dailyRate }),
     l.weeklyRate && { label: "Week", unit: "week", value: l.weeklyRate },
     l.monthlyRate && { label: "Month", unit: "month", value: l.monthlyRate },
     l.eventRate && { label: "Event", unit: "event", value: l.eventRate },
@@ -111,7 +119,7 @@ export default async function ListingRoute({ params }: Params) {
   ];
 
   return (
-    <>
+    <div className={wedding ? `${WEDDING} bg-canvas pb-10` : undefined}>
       <div className="wrap pt-4 pb-28 sm:pt-8 md:pb-0">
         <div className="hidden sm:block">
           <Breadcrumbs trail={trail} />
@@ -124,7 +132,13 @@ export default async function ListingRoute({ params }: Params) {
           <div className="flex flex-col gap-6 lg:sticky lg:top-20 lg:self-start">
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
-                <span className="chip h-7 px-3 text-[12px]">{l.category.noun}</span>
+                {wedding ? (
+                  <Link href="/wedding-car-rent" className="chip h-7 bg-ink px-3 text-[11px] font-semibold tracking-[0.14em] text-[#f4e6bf] uppercase ring-ink">
+                    <RingsMark size={14} /> Wedding Collection
+                  </Link>
+                ) : (
+                  <span className="chip h-7 px-3 text-[12px]">{l.category.noun}</span>
+                )}
                 <span className="chip h-7 px-3 text-[12px]">
                   <Icon name="pin" size={12} stroke={2.2} /> {l.districtName}
                 </span>
@@ -134,14 +148,14 @@ export default async function ListingRoute({ params }: Params) {
                   </span>
                 )}
               </div>
-              <h1 className="text-[30px] leading-[1.08] font-bold tracking-[-0.035em] sm:text-[38px]">
+              <h1 className={wedding ? "font-wed text-[40px] leading-[1.02] tracking-[-0.015em] sm:text-[52px]" : "text-[30px] leading-[1.08] font-bold tracking-[-0.035em] sm:text-[38px]"}>
                 {l.title}
                 <span className="sr-only"> for rent in {l.districtName}</span>
               </h1>
               <p className="text-[15px] text-ink-2">
                 {isItem
                   ? [l.delivery ? "Delivery available" : "Pick up from owner", l.town, l.districtName].filter(Boolean).join(" · ")
-                  : `${l.withDriver ? "Available with a driver" : "Self-drive"} · ${l.districtName}`}
+                  : `${l.withDriver ? (wedding ? "With chauffeur" : "Available with a driver") : "Self-drive"} · ${l.districtName}`}
               </p>
             </div>
 
@@ -149,6 +163,21 @@ export default async function ListingRoute({ params }: Params) {
 
             {/* Owner + contact */}
             <div className="card flex flex-col gap-4 p-5">
+              {business ? (
+                <Link href={`/b/${business.slug}`} className="group flex items-center gap-3">
+                  <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink text-[18px] font-semibold text-canvas">
+                    {business.logo ? <Image src={business.logo} alt="" fill sizes="48px" className="object-cover" /> : business.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[16px] font-semibold">{business.name}</span>
+                    <span className="flex items-center gap-1 text-[13px] text-ink-2">
+                      {business.verified && <Icon name="check" size={14} stroke={2.6} className="text-[#1d5fd1]" />}
+                      {business.verified ? "Verified business · " : ""}See all their ads
+                    </span>
+                  </span>
+                  <Icon name="chevronRight" size={18} stroke={2.2} className="shrink-0 text-ink-2 transition group-hover:translate-x-0.5" />
+                </Link>
+              ) : (
               <div className="flex items-center gap-3">
                 <span className="flex size-12 items-center justify-center rounded-full bg-ink text-[18px] font-semibold text-canvas">
                   {owner.name.charAt(0).toUpperCase()}
@@ -166,6 +195,7 @@ export default async function ListingRoute({ params }: Params) {
                   </span>
                 </div>
               </div>
+              )}
               {owner.phone ? (
                 <div className="hidden grid-cols-2 gap-2 md:grid">
                   <a href={`tel:${owner.phone}`} className="btn btn-primary">
@@ -229,7 +259,13 @@ export default async function ListingRoute({ params }: Params) {
             <section className="card flex flex-col gap-4 p-6">
               <h2 className="text-[17px] font-semibold">Good to know</h2>
               <ul className="flex flex-col gap-3.5">
-                {(isItem
+                {(wedding
+                  ? [
+                      { icon: "sparkle", t: "Agree the decorations — ribbons, flowers and colours — and share a photo of your theme." },
+                      { icon: "calendar", t: "Confirm the date, hours, route and extra-hour rate in writing on WhatsApp." },
+                      { icon: "info", t: "Any advance is paid to the owner directly. Ask for a receipt." },
+                    ]
+                  : isItem
                   ? [
                       { icon: "shield", t: "Check the item works before you take it, and take photos." },
                       { icon: "info", t: "Any deposit is agreed with and paid to the owner." },
@@ -272,13 +308,11 @@ export default async function ListingRoute({ params }: Params) {
 
         {more.length > 0 && (
           <section className="mt-16">
-            <h2 className="title-2">
+            <h2 className={wedding ? "wed-title" : "title-2"}>
               More {l.category.plural.toLowerCase()} in {l.districtName}
             </h2>
             <div className="mt-5 grid grid-cols-1 gap-x-5 gap-y-9 min-[480px]:grid-cols-2 lg:grid-cols-4">
-              {more.map((x) => (
-                <ListingCard key={x.id} listing={x} />
-              ))}
+              {more.map((x) => (wedding ? <WeddingCard key={x.id} listing={x} /> : <ListingCard key={x.id} listing={x} />))}
             </div>
           </section>
         )}
@@ -289,7 +323,7 @@ export default async function ListingRoute({ params }: Params) {
         <div className="flex items-center gap-3 px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[17px] font-bold tracking-[-0.02em] tabular-nums">{formatRs(l.dailyRate)}</span>
-            <span className="text-[12px] text-ink-2">{l.dailyRate ? "per day" : l.title}</span>
+            <span className="text-[12px] text-ink-2">{l.dailyRate ? (wedding ? "wedding package" : "per day") : l.title}</span>
           </div>
           {owner.phone ? (
             <>
@@ -311,7 +345,7 @@ export default async function ListingRoute({ params }: Params) {
       </div>
 
       <JsonLd data={[listingJsonLd(l), breadcrumbJsonLd(trail)]} />
-    </>
+    </div>
   );
 }
 
@@ -319,7 +353,7 @@ function Specs({ l }: { l: Listing }) {
   const specs = [
     l.seats && { icon: "seat", label: "Seats", value: String(l.seats) },
     l.fuel && { icon: "fuel", label: "Fuel", value: l.fuel },
-    { icon: "steering", label: "Driver", value: l.withDriver ? "With driver" : "Self-drive" },
+    { icon: "steering", label: "Driver", value: l.withDriver ? (l.category.slug === "wedding-car-rent" ? "Chauffeur" : "With driver") : "Self-drive" },
     l.year && { icon: "calendar", label: "Year", value: String(l.year) },
   ].filter(Boolean) as { icon: string; label: string; value: string }[];
 

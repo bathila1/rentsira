@@ -4,6 +4,7 @@ import { ALL_CATEGORIES, DISTRICTS, MIN_LISTINGS_TO_INDEX, SECTIONS, cityPath } 
 import { countFor, findListings, getInventory, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { getApprovedItemTypes } from "@/lib/item-types";
+import { listBusinesses } from "@/lib/business";
 
 // Regenerate at most once an hour rather than on every crawler hit.
 export const revalidate = 3600;
@@ -74,5 +75,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  return [...fixed, ...sections, ...portals, ...cities, ...listings];
+  const businesses: MetadataRoute.Sitemap = (await listBusinesses()).map((b) => ({
+    url: absoluteUrl(`/b/${b.slug}`),
+    lastModified: new Date(b.updated),
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
+
+  return [...fixed, ...sections, ...portals, ...cities, ...businesses, ...listings];
 }

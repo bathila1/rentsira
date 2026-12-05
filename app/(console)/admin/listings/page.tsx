@@ -5,9 +5,11 @@ import { createServiceClient } from "@/lib/server/supabase";
 import { categoryForType, cityPath, getDistrict, listingSlug, slugify } from "@/lib/catalog";
 import { clearBoosts, grantBoost, moderateListing } from "../actions";
 import { AdminButton, RejectForm } from "../controls";
+import Icon from "@/components/site/Icon";
 
 const TABS = [
   { v: "pending_review", label: "Review" },
+  { v: "awaiting_owner", label: "Waiting for customer" },
   { v: "active", label: "Live" },
   { v: "paused", label: "Paused" },
   { v: "rejected", label: "Rejected" },
@@ -23,7 +25,7 @@ export default async function AdminListings({ searchParams }: { searchParams: Pr
   const db = createServiceClient();
   let req = db
     .from("uploaded_rent_vehicles")
-    .select("id, make, model, year, type, district, daily_rate, image_urls, status, reject_reason, bumped_until, featured_until, seller_id, manual_seller_name, created_at")
+    .select("id, make, model, year, type, district, daily_rate, image_urls, status, reject_reason, bumped_until, featured_until, seller_id, manual_seller_name, manual_seller_phone, created_at")
     .order("created_at", { ascending: false })
     .limit(100);
   if (status !== "all") req = req.eq("status", status);
@@ -41,7 +43,12 @@ export default async function AdminListings({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="title-1">Listings</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="title-1">Listings</h1>
+        <Link href="/admin/listings/new" className="btn btn-primary btn-sm">
+          <Icon name="plus" size={16} stroke={2.4} /> Post for a customer
+        </Link>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map((t) => (
           <Link key={t.v} href={`/admin/listings?status=${t.v}`} className={`chip ${status === t.v ? "chip-active" : ""}`}>{t.label}</Link>
@@ -68,21 +75,22 @@ export default async function AdminListings({ searchParams }: { searchParams: Pr
               </div>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  <span className="rounded-full bg-sunken px-2 py-0.5">{r.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 ${r.status === "awaiting_owner" ? "bg-[#fff6dd] text-[#7a5a00]" : "bg-sunken"}`}>{r.status === "awaiting_owner" ? "waiting for customer" : r.status}</span>
                   {featured && <span className="rounded-full bg-ink px-2 py-0.5 text-canvas">featured</span>}
                   {bumped && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent-ink">bumped</span>}
                 </div>
                 <span className="truncate text-[16px] font-semibold">{[r.make, r.model, r.year].filter(Boolean).join(" ")}</span>
                 <span className="text-[13px] text-ink-2">{r.type} · {r.district} · Rs {Number(r.daily_rate ?? 0).toLocaleString("en-LK")}/day</span>
                 <span className="text-[13px] text-ink-2">
-                  {owner ? `${owner.full_name ?? "—"} · ${owner.phone ?? "no phone"}${owner.phone_verified ? " ✓" : ""}` : `Manual: ${r.manual_seller_name ?? "—"}`}
+                  {owner ? `${owner.full_name ?? "—"} · ${owner.phone ?? "no phone"}${owner.phone_verified ? " ✓" : ""}` : `For customer: ${r.manual_seller_name ?? "—"}${r.manual_seller_phone ? ` · ${r.manual_seller_phone}` : ""}`}
                 </span>
                 {r.reject_reason && <span className="text-[13px] text-accent-ink">{r.reject_reason}</span>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               {r.status === "active" && <Link href={url} target="_blank" className="btn btn-quiet btn-sm">View ↗</Link>}
-              {r.status !== "active" && <AdminButton tone="primary" label="Approve" action={moderateListing.bind(null, r.id, "approve", "")} />}
+              {!r.seller_id && <Link href={`/admin/listings/${r.id}`} className="btn btn-quiet btn-sm">Manage</Link>}
+              {r.status !== "active" && r.status !== "awaiting_owner" && <AdminButton tone="primary" label="Approve" action={moderateListing.bind(null, r.id, "approve", "")} />}
               {r.status === "active" && <AdminButton label="Pause" action={moderateListing.bind(null, r.id, "pause", "")} />}
               {r.status !== "rejected" && <RejectForm listingId={r.id} />}
               {r.status === "active" && <AdminButton label="Feature 7d" action={grantBoost.bind(null, r.id, "featured", 168)} />}

@@ -8,7 +8,7 @@ import ListingRow from "./ListingRow";
 export default async function DashboardHome() {
   const { user } = await requireUser();
   const supabase = await createUserClient();
-  const [listings, { data: enquiries, count: newCount }] = await Promise.all([
+  const [listings, { data: enquiries, count: newCount }, { data: page }] = await Promise.all([
     getAllOwnerAds(user.id),
     supabase
       .from("enquiries")
@@ -17,6 +17,8 @@ export default async function DashboardHome() {
       .eq("status", "new")
       .order("created_at", { ascending: false })
       .limit(3),
+    // Errors (table not created yet) simply hide the card's status.
+    supabase.from("businesses").select("slug, name, status").eq("owner_id", user.id).maybeSingle(),
   ]);
 
   const live = listings.filter((l) => l.status === "active").length;
@@ -29,6 +31,19 @@ export default async function DashboardHome() {
         <Stat label="New requests" value={newCount ?? 0} accent={(newCount ?? 0) > 0} />
         <Stat label="Boosted now" value={boosted} />
       </div>
+
+      <Link href="/dashboard/business" className="card group flex items-center gap-4 p-4 transition hover:-translate-y-0.5 sm:p-5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-canvas"><Icon name="store" size={24} stroke={1.8} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[16px] font-semibold">{page ? page.name : "Get your own business page"}</span>
+          <span className="truncate text-[13.5px] text-ink-2">
+            {page
+              ? page.status === "active" ? `Live · renta.lk/b/${page.slug}` : page.status === "pending" ? "Waiting for approval" : "Needs changes — tap to edit"
+              : "All your ads at one link you can share. Free."}
+          </span>
+        </span>
+        <Icon name="chevronRight" size={18} stroke={2.2} className="shrink-0 text-ink-2 transition group-hover:translate-x-0.5" />
+      </Link>
 
       {(enquiries?.length ?? 0) > 0 && (
         <section className="flex flex-col gap-3">

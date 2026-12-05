@@ -1,6 +1,14 @@
 import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-export { createClient as createUserClient } from "@/utils/supabase/server";
+import { cache } from "react";
+import { createClient } from "@/utils/supabase/server";
+
+/**
+ * The visitor's own Supabase client (their session, row level security on).
+ * One per request: every query on a page shares it, so an expired login is
+ * refreshed once instead of once per query (parallel refreshes could race).
+ */
+export const createUserClient = cache(createClient);
 
 /**
  * Service-role client: bypasses row level security.

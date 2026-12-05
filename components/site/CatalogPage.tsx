@@ -5,6 +5,7 @@ import Pagination from "./Pagination";
 
 const PAGE_SIZE = 24;
 import NearMeChip from "./NearMeChip";
+import WeddingLanding from "./wedding/WeddingLanding";
 import ListingCard from "./ListingCard";
 import JsonLd from "@/components/JsonLd";
 import { AdSlot, Breadcrumbs, EmptyState, Faq } from "./Blocks";
@@ -30,6 +31,8 @@ export default async function CatalogPage({
   category: Category;
   district: District | null;
 }) {
+  // Wedding cars get their own premium collection page (same data and SEO).
+  if (category.slug === "wedding-car-rent") return <WeddingLanding category={category} district={district} />;
   const isItem = category.kind === "item";
   const [{ items, total }, inventory, approved] = await Promise.all([
     isItem ? findItems({ category, district, limit: PAGE_SIZE }) : findListings({ category, district, limit: PAGE_SIZE }),

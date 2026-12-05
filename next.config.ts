@@ -35,6 +35,8 @@ const csp = [
   "img-src 'self' data: blob: https://*.supabase.co https://placehold.co https://cdn.jsdelivr.net https://tile.openstreetmap.org https://*.google-analytics.com https://www.googletagmanager.com",
   // Supabase REST + realtime; Google Analytics hits.
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+  // The welcome video: our own storage bucket, or a file in /public.
+  "media-src 'self' blob: https://*.supabase.co",
   // The vehicle detail page embeds a Google Maps preview.
   "frame-src https://maps.google.com https://www.google.com https://challenges.cloudflare.com",
   "object-src 'none'",

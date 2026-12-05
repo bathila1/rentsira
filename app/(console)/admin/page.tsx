@@ -12,7 +12,7 @@ export default async function AdminOverview() {
   const since30 = daysAgo(30);
   const head = { count: "exact" as const, head: true };
 
-  const [live, review, users, enq7, enqNew, oldBookings, paid30, audit] = await Promise.all([
+  const [live, review, users, enq7, enqNew, oldBookings, paid30, audit, waiting, pages] = await Promise.all([
     db.from("uploaded_rent_vehicles").select("id", head).eq("status", "active"),
     db.from("uploaded_rent_vehicles").select("id", head).eq("status", "pending_review"),
     db.from("profiles").select("id", head),
@@ -21,12 +21,16 @@ export default async function AdminOverview() {
     db.from("booking_requests").select("id", head).eq("status", "pending"),
     db.from("orders").select("amount").eq("status", "paid").gte("paid_at", since30),
     db.from("audit_log").select("id, action, entity, entity_id, created_at").order("created_at", { ascending: false }).limit(10),
+    db.from("uploaded_rent_vehicles").select("id", head).eq("status", "awaiting_owner"),
+    db.from("businesses").select("id", head).eq("status", "pending"),
   ]);
   const revenue = (paid30.data ?? []).reduce((s, o) => s + Number(o.amount), 0);
 
   const cards = [
     { label: "Live listings", value: live.count ?? 0, href: "/admin/listings?status=active" },
     { label: "Awaiting review", value: review.count ?? 0, href: "/admin/listings?status=pending_review", alert: (review.count ?? 0) > 0 },
+    { label: "Waiting for customer", value: waiting.count ?? 0, href: "/admin/listings?status=awaiting_owner" },
+    { label: "Business pages to review", value: pages.count ?? 0, href: "/admin/businesses?status=pending", alert: (pages.count ?? 0) > 0 },
     { label: "Users", value: users.count ?? 0, href: "/admin/users" },
     { label: "Requests · 7 days", value: enq7.count ?? 0, href: "/admin/enquiries" },
     { label: "Unhandled requests", value: enqNew.count ?? 0, href: "/admin/enquiries", alert: (enqNew.count ?? 0) > 0 },
@@ -36,7 +40,13 @@ export default async function AdminOverview() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="title-1">Overview</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="title-1">Overview</h1>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/listings/new" className="btn btn-primary btn-sm">Post for a customer</Link>
+          <Link href="/admin/businesses/new" className="btn btn-quiet btn-sm">New business page</Link>
+        </div>
+      </div>
       <PushToggle />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {cards.map((c) => (

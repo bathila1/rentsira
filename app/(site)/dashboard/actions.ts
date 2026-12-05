@@ -90,14 +90,20 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const v = parsed.data;
 
-  // Photos must be ones this owner uploaded — never someone else's URLs.
-  const prefix = ownerPhotoPrefix(user.id);
-  if (!v.image_urls.every((u) => u.startsWith(prefix))) {
-    return { ok: false, error: "One of the photos isn’t yours. Remove it and upload again." };
-  }
-
   const row = { ...v, make: v.make, model: v.model };
   const supabase = await createUserClient();
+
+  // Photos must be ones this owner uploaded — or already on this ad (an ad we
+  // posted for them keeps the photos we uploaded) — never someone else's URLs.
+  const prefix = ownerPhotoPrefix(user.id);
+  let current: string[] = [];
+  if (id && uuid.test(id)) {
+    const { data: own } = await supabase.from("uploaded_rent_vehicles").select("image_urls").eq("id", id).eq("seller_id", user.id).maybeSingle();
+    current = (own?.image_urls as string[] | null) ?? [];
+  }
+  if (!v.image_urls.every((u) => u.startsWith(prefix) || current.includes(u))) {
+    return { ok: false, error: "One of the photos isn’t yours. Remove it and upload again." };
+  }
 
   if (id) {
     if (!uuid.test(id)) return { ok: false, error: "Listing not found." };
@@ -292,6 +298,15 @@ export async function confirmPhoneCode(code: string): Promise<Result> {
     .eq("status", "pending_review")
     .is("reject_reason", null)
     .is("pending_type_id", null);
+  // Ads an admin posted for this number (once published) and a business page
+  // made for it move into this account: the verified number proves it's them.
+  await db
+    .from("uploaded_rent_vehicles")
+    .update({ seller_id: user.id })
+    .is("seller_id", null)
+    .eq("manual_seller_phone", phone.data)
+    .in("status", ["active", "paused"]);
+  await db.from("businesses").update({ owner_id: user.id }).is("owner_id", null).eq("phone", phone.data);
   refreshPublic();
   revalidatePath("/dashboard", "layout");
   return { ok: true };

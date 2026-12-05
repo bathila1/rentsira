@@ -175,6 +175,10 @@ export type ListingQuery = {
   q?: string;
   withDriver?: boolean;
   maxDailyRate?: number;
+  /** A business page: its owner's ads plus ads an admin attached to it. */
+  business?: { id: string; ownerId: string | null };
+  /** "latest": newest first, ignoring boosts (the home page's "Just listed"). */
+  sort?: "latest";
   limit?: number;
   offset?: number;
 };
@@ -200,6 +204,13 @@ export async function findListings(
       req = req.ilike("district", escapeLike(query.district.name));
     }
     if (query.withDriver) req = req.eq("with_driver", true);
+    if (query.business) {
+      const uuid = /^[0-9a-f-]{36}$/i;
+      const parts = uuid.test(query.business.id) ? [`business_id.eq.${query.business.id}`] : [];
+      if (query.business.ownerId && uuid.test(query.business.ownerId)) parts.push(`seller_id.eq.${query.business.ownerId}`);
+      if (!parts.length) return req.limit(0);
+      req = req.or(parts.join(","));
+    }
     if (query.maxDailyRate && query.maxDailyRate > 0) {
       req = req.lte("daily_rate", Math.floor(query.maxDailyRate));
     }
@@ -214,9 +225,12 @@ export async function findListings(
       );
     }
 
-    const ordered = src.v1
-      ? req.order("bumped_until", { ascending: false, nullsFirst: false })
-      : req.order("boost_rank", { ascending: false });
+    const ordered =
+      query.sort === "latest"
+        ? req
+        : src.v1
+          ? req.order("bumped_until", { ascending: false, nullsFirst: false })
+          : req.order("boost_rank", { ascending: false });
     return ordered.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   };
 
