@@ -63,7 +63,7 @@ export default async function AdminAssistedListing({
           id={id}
           initial={{
             type: l.type, make: l.make ?? "", model: l.model ?? "", year: l.year ? String(l.year) : "",
-            fuel_type: l.fuel_type ?? "Petrol", seat_count: l.seat_count ? String(l.seat_count) : "", with_driver: !!l.with_driver,
+            fuel_type: l.fuel_type ?? "", seat_count: l.seat_count ? String(l.seat_count) : "", with_driver: !!l.with_driver,
             district: l.district ?? "", daily_rate: l.daily_rate ? String(l.daily_rate) : "", weekly_rate: l.weekly_rate ? String(l.weekly_rate) : "",
             monthly_rate: l.monthly_rate ? String(l.monthly_rate) : "", description: l.description ?? "", latitude: l.latitude, longitude: l.longitude,
             image_urls: l.image_urls ?? [],

@@ -1,14 +1,19 @@
+import Image from "next/image";
 import Link from "next/link";
 import Icon from "./Icon";
 import BackButton from "./BackButton";
 import PostAdLink from "./PostAdLink";
 import { SECTIONS } from "@/lib/catalog";
 
+/** renta.lk's logo (public/logo1.jpg, the steering wheel) with the name. */
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`text-[22px] font-bold tracking-[-0.045em] ${className}`}>
-      renta<span className="text-accent">.</span>
-      <span className="font-semibold text-ink-2">lk</span>
+    <span className={`inline-flex items-center gap-1.5 text-[22px] font-bold tracking-[-0.045em] ${className}`}>
+      <Image src="/icons/logo-mark.png" alt="" width={26} height={26} unoptimized priority className="size-[26px] shrink-0" />
+      <span>
+        renta<span className="text-accent">.</span>
+        <span className="font-semibold text-ink-2">lk</span>
+      </span>
     </span>
   );
 }

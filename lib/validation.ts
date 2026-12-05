@@ -49,8 +49,14 @@ export const listingSchema = z.object({
   type: z.enum(VEHICLE_TYPES, { errorMap: () => ({ message: "Choose the vehicle type" }) }),
   make: plain(40).pipe(z.string().min(2, "Enter the make")),
   model: plain(40).pipe(z.string().min(1, "Enter the model")),
-  year: z.coerce.number().int().min(1950).max(thisYear + 1),
-  fuel_type: z.enum(FUEL_TYPES, { errorMap: () => ({ message: "Choose the fuel type" }) }),
+  // No longer asked when posting (renters don't need them); kept as-is on
+  // older ads that have them.
+  year: z
+    .union([z.literal(""), z.null(), z.undefined(), z.coerce.number().int().min(1950).max(thisYear + 1)])
+    .transform((v) => (typeof v === "number" ? v : null)),
+  fuel_type: z
+    .union([z.literal(""), z.null(), z.undefined(), z.enum(FUEL_TYPES)])
+    .transform((v) => (v ? v : null)),
   seat_count: z.coerce.number().int().min(1).max(80),
   with_driver: z.boolean(),
   district: z.enum(districtNames, { errorMap: () => ({ message: "Choose your district" }) }),

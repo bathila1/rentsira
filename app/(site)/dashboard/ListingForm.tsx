@@ -25,7 +25,8 @@ const MAX_PHOTOS = 10;
 type FormState = {
   type: (typeof VEHICLE_TYPES)[number];
   make: string; model: string; year: string;
-  fuel_type: (typeof FUEL_TYPES)[number];
+  /** Not asked any more; older ads keep theirs. */
+  fuel_type: (typeof FUEL_TYPES)[number] | "";
   seat_count: string; with_driver: boolean; district: string;
   daily_rate: string; weekly_rate: string; monthly_rate: string;
   description: string; latitude: number | null; longitude: number | null;
@@ -35,7 +36,7 @@ type FormState = {
 /** Fields each step owns, so validation only nags about the current step. */
 const STEP_FIELDS: (keyof FormState)[][] = [
   ["type", "image_urls"],
-  ["make", "model", "year", "seat_count", "fuel_type", "with_driver", "daily_rate", "weekly_rate", "monthly_rate"],
+  ["make", "model", "seat_count", "with_driver", "daily_rate", "weekly_rate", "monthly_rate"],
   ["district", "description", "latitude", "longitude"],
 ];
 
@@ -60,7 +61,7 @@ export default function ListingForm({
   const back = useSafeBack(assisted ? "/admin/listings" : "/dashboard/listings");
   const [step, setStep] = useState(0);
   const [f, setF] = useState<FormState>({
-    type: "Car", make: "", model: "", year: "", fuel_type: "Petrol", seat_count: "5",
+    type: "Car", make: "", model: "", year: "", fuel_type: "", seat_count: "5",
     with_driver: false, district: "", daily_rate: "", weekly_rate: "", monthly_rate: "",
     description: "", latitude: null, longitude: null, image_urls: [], ...initial,
   });
@@ -268,17 +269,8 @@ export default function ListingForm({
           <h2 className="col-span-2 text-[19px] font-semibold tracking-[-0.015em]">About the {TYPE_LABEL[f.type].toLowerCase()}</h2>
           <Field label="Make" error={errors.make}><input {...input("make")} placeholder="Toyota" maxLength={40} className="field" /></Field>
           <Field label="Model" error={errors.model}><input {...input("model")} placeholder="Premio" maxLength={40} className="field" /></Field>
-          <Field label="Year" error={errors.year}><input {...input("year")} inputMode="numeric" placeholder="2018" maxLength={4} className="field" /></Field>
           <Field label="Seats" error={errors.seat_count}><input {...input("seat_count")} inputMode="numeric" maxLength={2} className="field" /></Field>
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink-2">Fuel</span>
-            <Segmented
-              label="Fuel"
-              value={f.fuel_type}
-              onChange={(v) => set("fuel_type", v)}
-              options={FUEL_TYPES.map((t) => ({ value: t, label: t }))}
-            />
-          </div>
+          <Field label={wedding ? "Wedding package (Rs)" : "Per day (Rs)"} error={errors.daily_rate}><input {...input("daily_rate")} inputMode="numeric" placeholder={wedding ? "25000" : "8500"} className="field" /></Field>
           <div className="col-span-2 flex flex-col gap-1.5">
             <span className="text-[13px] font-medium text-ink-2">Driver</span>
             <Segmented
@@ -288,7 +280,6 @@ export default function ListingForm({
               options={[{ value: "no", label: "Self-drive" }, { value: "yes", label: "With driver" }]}
             />
           </div>
-          <Field label={wedding ? "Wedding package (Rs)" : "Per day (Rs)"} error={errors.daily_rate}><input {...input("daily_rate")} inputMode="numeric" placeholder={wedding ? "25000" : "8500"} className="field" /></Field>
           {!wedding && (
             <>
               <Field label="Per week · optional" error={errors.weekly_rate}><input {...input("weekly_rate")} inputMode="numeric" className="field" /></Field>

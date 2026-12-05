@@ -27,7 +27,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
           make: v.make ?? "",
           model: v.model ?? "",
           year: v.year ? String(v.year) : "",
-          fuel_type: v.fuel_type ?? "Petrol",
+          fuel_type: v.fuel_type ?? "",
           seat_count: v.seat_count ? String(v.seat_count) : "",
           with_driver: !!v.with_driver,
           district: v.district ?? "",

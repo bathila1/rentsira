@@ -6,6 +6,7 @@ import Analytics from "@/components/Analytics";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import TabBar from "@/components/site/TabBar";
+import HelpWhatsApp from "@/components/site/HelpWhatsApp";
 import FooterGate from "@/components/site/FooterGate";
 import NavProgress from "@/components/site/NavProgress";
 import SessionKeeper from "@/components/site/SessionKeeper";
@@ -84,6 +85,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <SiteFooter />
         </FooterGate>
         <TabBar />
+        <HelpWhatsApp />
         <SessionKeeper />
         <ErrorRevealer />
         {welcome && <WelcomeVideo src={welcome} />}
