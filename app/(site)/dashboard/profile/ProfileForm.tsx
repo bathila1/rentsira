@@ -8,10 +8,14 @@ import { updateProfile } from "../actions";
 export default function ProfileForm({
   email,
   verified,
+  phoneLocked = false,
   initial,
 }: {
+  /** Empty for mobile-number accounts (their email is a placeholder). */
   email: string;
   verified: boolean;
+  /** Mobile-number accounts sign in with it: changed only through support. */
+  phoneLocked?: boolean;
   initial: { full_name: string; phone: string; phoneWhatsapp: string };
 }) {
   const router = useRouter();
@@ -41,7 +45,7 @@ export default function ProfileForm({
       }}
     >
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <Field label="Email"><input value={email} disabled className="field opacity-60" /></Field>
+      {email && <Field label="Email"><input value={email} disabled className="field opacity-60" /></Field>}
       <Field label="Name shown on your listings" error={errors.full_name}>
         <input value={f.full_name} onChange={set("full_name")} maxLength={80} className="field" />
       </Field>
@@ -49,9 +53,9 @@ export default function ProfileForm({
         <Field
           label={verified && !phoneChanged ? "Mobile · verified ✓" : "Mobile"}
           error={errors.phone}
-          hint={verified && phoneChanged ? "Changing it means verifying the new number." : undefined}
+          hint={phoneLocked ? "You sign in with this number. To change it, WhatsApp us on 076 479 0033." : verified && phoneChanged ? "Changing it means verifying the new number." : undefined}
         >
-          <input type="tel" value={f.phone} onChange={set("phone")} className="field" />
+          <input type="tel" value={f.phone} onChange={set("phone")} disabled={phoneLocked} className={`field ${phoneLocked ? "opacity-60" : ""}`} />
         </Field>
         <Field label="WhatsApp" error={errors.phoneWhatsapp}>
           <input type="tel" value={f.phoneWhatsapp} onChange={set("phoneWhatsapp")} placeholder="Same as mobile" className="field" />

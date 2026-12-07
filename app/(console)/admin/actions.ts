@@ -535,3 +535,25 @@ export async function moderateBusiness(
   refresh();
   return { ok: true };
 }
+
+// ─── Error log ──────────────────────────────────────────────
+
+export async function setErrorResolved(errorId: string, resolved: boolean): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (!id.safeParse(errorId).success) return { ok: false, error: "Not found." };
+  const { error } = await createServiceClient().from("error_log").update({ resolved_at: resolved ? new Date().toISOString() : null }).eq("id", errorId);
+  if (error) return { ok: false, error: error.message };
+  await audit(user.id, resolved ? "error.resolve" : "error.reopen", "error_log", errorId, {});
+  return { ok: true };
+}
+
+export async function deleteErrors(which: string | "fixed"): Promise<Result> {
+  const { user } = await requireAdmin();
+  const db = createServiceClient();
+  const q = which === "fixed" ? db.from("error_log").delete().not("resolved_at", "is", null) : id.safeParse(which).success ? db.from("error_log").delete().eq("id", which) : null;
+  if (!q) return { ok: false, error: "Not found." };
+  const { error } = await q;
+  if (error) return { ok: false, error: error.message };
+  await audit(user.id, "error.delete", "error_log", which, {});
+  return { ok: true };
+}

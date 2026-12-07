@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "../(site)/site.css";
 import ErrorRevealer from "@/components/site/ErrorRevealer";
+import ErrorReporter from "@/components/site/ErrorReporter";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 
@@ -20,6 +21,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       <body className="min-h-dvh">
         {children}
         <ErrorRevealer />
+        <ErrorReporter />
       </body>
     </html>
   );

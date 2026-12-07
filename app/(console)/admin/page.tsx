@@ -12,7 +12,7 @@ export default async function AdminOverview() {
   const since30 = daysAgo(30);
   const head = { count: "exact" as const, head: true };
 
-  const [live, review, users, enq7, enqNew, oldBookings, paid30, audit, waiting, pages] = await Promise.all([
+  const [live, review, users, enq7, enqNew, oldBookings, paid30, audit, waiting, pages, errors] = await Promise.all([
     db.from("uploaded_rent_vehicles").select("id", head).eq("status", "active"),
     db.from("uploaded_rent_vehicles").select("id", head).eq("status", "pending_review"),
     db.from("profiles").select("id", head),
@@ -23,6 +23,7 @@ export default async function AdminOverview() {
     db.from("audit_log").select("id, action, entity, entity_id, created_at").order("created_at", { ascending: false }).limit(10),
     db.from("uploaded_rent_vehicles").select("id", head).eq("status", "awaiting_owner"),
     db.from("businesses").select("id", head).eq("status", "pending"),
+    db.from("error_log").select("id", head).is("resolved_at", null),
   ]);
   const revenue = (paid30.data ?? []).reduce((s, o) => s + Number(o.amount), 0);
 
@@ -31,6 +32,7 @@ export default async function AdminOverview() {
     { label: "Awaiting review", value: review.count ?? 0, href: "/admin/listings?status=pending_review", alert: (review.count ?? 0) > 0 },
     { label: "Waiting for customer", value: waiting.count ?? 0, href: "/admin/listings?status=awaiting_owner" },
     { label: "Business pages to review", value: pages.count ?? 0, href: "/admin/businesses?status=pending", alert: (pages.count ?? 0) > 0 },
+    { label: "Open errors", value: errors.count ?? 0, href: "/admin/errors", alert: (errors.count ?? 0) > 0 },
     { label: "Users", value: users.count ?? 0, href: "/admin/users" },
     { label: "Requests · 7 days", value: enq7.count ?? 0, href: "/admin/enquiries" },
     { label: "Unhandled requests", value: enqNew.count ?? 0, href: "/admin/enquiries", alert: (enqNew.count ?? 0) > 0 },

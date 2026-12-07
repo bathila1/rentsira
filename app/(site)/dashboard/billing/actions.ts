@@ -5,6 +5,8 @@ import { createServiceClient, createUserClient } from "@/lib/server/supabase";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { buildCheckout, getPayHereConfig, newOrderNo } from "@/lib/server/payhere";
 import { audit } from "@/lib/server/audit";
+import { isPhoneEmail } from "@/lib/phone-account";
+import { settingsData } from "@/settings";
 
 type Checkout = { ok: true; action: string; fields: Record<string, string> } | { ok: false; error: string };
 
@@ -51,7 +53,8 @@ export async function startCheckout(productCode: string, listingId: string): Pro
     {
       firstName: firstName ?? "",
       lastName: rest.join(" "),
-      email: user.email ?? "",
+      // Mobile-number accounts have a placeholder email: receipts come to us.
+      email: !user.email || isPhoneEmail(user.email) ? settingsData.supportMail : user.email,
       phone: profile?.phone ?? "",
       city: listing.district ?? "",
     },

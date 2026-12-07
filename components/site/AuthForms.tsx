@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { Alert, Field, Spinner, revealFirstError, useTurnstile } from "./forms";
-import { registerAccount, sendPasswordReset, signInWithEmail } from "@/app/(site)/(auth)/actions";
-import { profileSchema } from "@/lib/validation";
+import { Alert, Field, OtpInput, Spinner, revealFirstError, useCountdown, useTurnstile } from "./forms";
+import Icon from "./Icon";
+import { sendPasswordReset, sendSignInCode, signInWithEmail, verifySignInCode } from "@/app/(site)/(auth)/actions";
+import { prettyPhone } from "@/lib/phone-account";
 
 /** Only same-site paths; blocks //evil.com and https://evil.com. */
 function safeNext(v: string | null, fallback = "/dashboard") {
@@ -99,7 +100,8 @@ function Divider({ label }: { label: string }) {
   );
 }
 
-export function LoginForm() {
+/** Email + password (and Google): kept for people who signed up that way. */
+function EmailLoginForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
@@ -107,11 +109,9 @@ export function LoginForm() {
   const human = useTurnstile();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const failed = useSearchParams().get("error");
 
   return (
     <div className="flex flex-col gap-4">
-      {failed && <Alert>That sign-in link didn’t work. Please try again.</Alert>}
       {error && <Alert>{error}</Alert>}
       <GoogleButton next={next} />
       <Divider label="or" />
@@ -148,82 +148,232 @@ export function LoginForm() {
           {busy && <Spinner />} Sign in
         </button>
       </form>
-      <SwitchAccount to="register" next={next} />
+    </div>
+  );
+}
+
+/**
+ * Sign in or create an account with a mobile number and a texted code — no
+ * password. "register" also asks for a name up front; "login" asks for it
+ * only if the number turns out to be new.
+ */
+function PhoneAuthForm({ mode }: { mode: "login" | "register" }) {
+  const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"));
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  // number → type your number (and name); code → type the code;
+  // name → the number is new: what should we call you?
+  const [step, setStep] = useState<"number" | "code" | "name">("number");
+  const [emailAccount, setEmailAccount] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useCountdown();
+  const human = useTurnstile();
+
+  async function sendCode() {
+    setError("");
+    const errs: Record<string, string> = {};
+    if (mode === "register" && name.trim().length < 2) errs.full_name = "Enter your name";
+    if (!phone.trim()) errs.phone = "Enter your mobile number";
+    setErrors(errs);
+    if (Object.keys(errs).length) return revealFirstError();
+
+    setBusy(true);
+    const r = await sendSignInCode(phone, await human.take());
+    setBusy(false);
+    if (!r.ok) {
+      if (r.fields && Object.keys(r.fields).length) {
+        setErrors(r.fields);
+        setStep("number");
+        revealFirstError();
+      } else setError(r.error);
+      return;
+    }
+    setSentTo(r.phone ?? phone);
+    setCode("");
+    setStep("code");
+    setLeft(60);
+  }
+
+  async function verify(value: string, withName?: string) {
+    setError("");
+    setBusy(true);
+    const r = await verifySignInCode({ phone: sentTo, code: value, name: withName });
+    if (r.ok) {
+      router.replace(next);
+      router.refresh();
+      return; // stays busy while the next page loads
+    }
+    setBusy(false);
+    if (r.needName) {
+      setEmailAccount(!!r.emailAccount);
+      if (r.fields) setErrors(r.fields);
+      setStep("name");
+      return;
+    }
+    if (r.fields?.phone) {
+      setErrors(r.fields);
+      setStep("number");
+      return;
+    }
+    setCode("");
+    setError(r.error);
+  }
+
+  // The code is complete: in "register" the name is already known.
+  const submitCode = (value: string) => void verify(value, mode === "register" ? name : undefined);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && <Alert>{error}</Alert>}
+
+      {step === "number" && (
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendCode();
+          }}
+        >
+          {mode === "register" && (
+            <Field label="Your name" error={errors.full_name}>
+              <input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field" />
+            </Field>
+          )}
+          <Field label="Mobile number" error={errors.phone} hint="We’ll text you a 6-digit code. No password needed.">
+            <input type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} className="field" />
+          </Field>
+          <button type="submit" disabled={busy || !human.ready} className="btn btn-primary w-full">
+            {busy && <Spinner />} {mode === "register" ? "Create account" : "Send code"}
+          </button>
+          {mode === "register" && (
+            <p className="text-center text-[12px] text-ink-2">
+              By continuing you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
+            </p>
+          )}
+        </form>
+      )}
+
+      {step === "code" && (
+        <div className="flex flex-col gap-4 [animation:card-in_.3s_ease-out]">
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+              <Icon name="shield" size={24} stroke={2} />
+            </span>
+            <h2 className="text-[18px] font-semibold tracking-[-0.015em]">Enter the code</h2>
+            <p className="text-[14px] text-ink-2">
+              We texted a 6-digit code to <strong className="text-ink">{prettyPhone(sentTo)}</strong>.{" "}
+              <button type="button" onClick={() => { setStep("number"); setError(""); }} className="font-semibold text-accent-ink underline underline-offset-2">
+                Change number
+              </button>
+            </p>
+          </div>
+          <OtpInput
+            value={code}
+            disabled={busy}
+            onChange={(v) => {
+              setCode(v);
+              if (v.length === 6) submitCode(v);
+            }}
+          />
+          <button type="button" disabled={busy || code.length !== 6} onClick={() => submitCode(code)} className="btn btn-primary w-full">
+            {busy && <Spinner />} {mode === "register" ? "Verify and create account" : "Sign in"}
+          </button>
+          <div className="flex justify-center">
+            {left > 0 ? (
+              <span className="text-[13px] text-ink-2">Didn’t get it? You can resend in {left}s</span>
+            ) : (
+              <button type="button" disabled={busy || !human.ready} onClick={sendCode} className="text-[14px] font-semibold text-accent-ink disabled:text-ink-2">
+                Resend code
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {step === "name" && (
+        <form
+          noValidate
+          className="flex flex-col gap-4 [animation:card-in_.3s_ease-out]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim().length < 2) {
+              setErrors({ full_name: "Enter your name" });
+              return revealFirstError();
+            }
+            void verify(code, name);
+          }}
+        >
+          <div className="flex flex-col gap-1 text-center">
+            <h2 className="text-[18px] font-semibold tracking-[-0.015em]">Welcome to renta.lk</h2>
+            <p className="text-[14px] text-ink-2">
+              <strong className="text-ink">{prettyPhone(sentTo)}</strong> is verified. What should we call you?
+            </p>
+          </div>
+          {emailAccount && (
+            <Alert tone="info">
+              This number is on an older account that signs in with email. To use that account,{" "}
+              <button type="button" onClick={() => router.replace(`/login?method=email${next !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : ""}`)} className="font-semibold underline">
+                sign in with email
+              </button>{" "}
+              — or continue to create a new account.
+            </Alert>
+          )}
+          <Field label="Your name" error={errors.full_name}>
+            <input autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field" />
+          </Field>
+          <button type="submit" disabled={busy} className="btn btn-primary w-full">
+            {busy && <Spinner />} Create my account
+          </button>
+        </form>
+      )}
+
+      {/* One bot check for every send, kept mounted: it re-arms itself after
+          each send, so "Resend code" gets a fresh token. */}
+      {human.widget}
     </div>
   );
 }
 
 export function RegisterForm() {
-  const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
-  const [form, setForm] = useState({ full_name: "", phone: "", phoneWhatsapp: "", email: "", password: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const human = useTurnstile();
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
   return (
     <div className="flex flex-col gap-4">
-      {error && <Alert>{error}</Alert>}
-      <GoogleButton next={next} />
-      <Divider label="or" />
-      <form
-        noValidate className="flex flex-col gap-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError("");
-          const errs: Record<string, string> = {};
-          const parsed = profileSchema.safeParse(form);
-          if (!parsed.success) for (const i of parsed.error.issues) errs[String(i.path[0])] ??= i.message;
-          const email = form.email.trim().toLowerCase();
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "Enter a valid email";
-          if (form.password.length < 8) errs.password = "Use at least 8 characters";
-          setErrors(errs);
-          if (Object.keys(errs).length || !parsed.success) {
-            revealFirstError();
-            return;
-          }
-
-          setBusy(true);
-          const token = await human.take();
-          const r = await registerAccount({ ...form, email }, token);
-          if (!r.ok) {
-            if (r.fields && Object.keys(r.fields).length) setErrors(r.fields);
-            else setError(r.error);
-            revealFirstError();
-            setBusy(false);
-            return;
-          }
-          if (!r.signedIn) {
-            router.replace("/login?next=" + encodeURIComponent(next));
-            return;
-          }
-          router.replace(next);
-          router.refresh();
-        }}
-      >
-        <Field label="Your name" error={errors.full_name}>
-          <input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="field" />
-        </Field>
-        <Field label="Mobile number" error={errors.phone}>
-          <input required type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" value={form.phone} onChange={set("phone")} className="field" />
-        </Field>
-        <Field label="Email" error={errors.email}>
-          <input required type="email" autoComplete="email" value={form.email} onChange={set("email")} className="field" />
-        </Field>
-        <Field label="Password (8+ characters)" error={errors.password}>
-          <PasswordInput value={form.password} onChange={set("password")} autoComplete="new-password" />
-        </Field>
-        {human.widget}
-        <button type="submit" disabled={busy || !human.ready} className="btn btn-primary w-full">
-          {busy && <Spinner />} Create account
-        </button>
-        <p className="text-center text-[12px] text-ink-2">
-          By continuing you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
-        </p>
-      </form>
+      <PhoneAuthForm mode="register" />
       <SwitchAccount to="login" next={next} />
+    </div>
+  );
+}
+
+/**
+ * Sign in with a mobile number. People who signed up with email or Google
+ * before can still use those ("Sign in with email or Google instead").
+ */
+export function LoginForm() {
+  // Re-mounted when ?method changes, so "sign in with email" links work from
+  // this same page too.
+  const method = useSearchParams().get("method") ?? "";
+  return <LoginChooser key={method} byEmailFirst={method === "email"} />;
+}
+
+function LoginChooser({ byEmailFirst }: { byEmailFirst: boolean }) {
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const failed = params.get("error");
+  const [byEmail, setByEmail] = useState(byEmailFirst);
+  return (
+    <div className="flex flex-col gap-4">
+      {failed && <Alert>That sign-in link didn’t work. Please try again.</Alert>}
+      {byEmail ? <EmailLoginForm /> : <PhoneAuthForm mode="login" />}
+      <button type="button" onClick={() => setByEmail((v) => !v)} className="text-center text-[14px] font-semibold text-accent-ink hover:underline">
+        {byEmail ? "Sign in with your mobile number instead" : "Signed up with email or Google? Sign in that way"}
+      </button>
+      <SwitchAccount to="register" next={next} />
     </div>
   );
 }

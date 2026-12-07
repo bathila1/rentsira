@@ -37,7 +37,10 @@ export async function issueOtp(opts: {
 
   const perPhone = await rateLimit(`otp:phone:${phone}`, 3, 60 * 60);
   if (!perPhone.ok) return { ok: false, error: tooManyMessage(perPhone.retryAfter) };
-  const perIp = await rateLimit(`otp:ip:${ipHash}`, 10, 24 * 60 * 60);
+  // Sri Lankan mobile networks put many phones behind one address, and codes
+  // are now how everyone signs in — so this is per day, generous, and backed
+  // by the bot check, the per-number limit and the site-wide daily cap.
+  const perIp = await rateLimit(`otp:ip:${ipHash}`, 40, 24 * 60 * 60);
   if (!perIp.ok) return { ok: false, error: tooManyMessage(perIp.retryAfter) };
   // Global ceiling: caps the SMS bill even if an attacker rotates IPs.
   const global = await rateLimit("otp:global", Number(process.env.OTP_DAILY_CAP || 500), 24 * 60 * 60);
@@ -77,8 +80,10 @@ export async function verifyOtp(opts: {
   purpose: Purpose;
   code: string;
   userId?: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { phone, purpose, code, userId } = opts;
+  /** false: check only, and use it up later with consumeOtp() — so a failed next step doesn't burn the code. */
+  consume?: boolean;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const { phone, purpose, code, userId, consume = true } = opts;
   if (!/^\d{6}$/.test(code)) return { ok: false, error: "Enter the 6-digit code." };
 
   const db = createServiceClient();
@@ -105,6 +110,11 @@ export async function verifyOtp(opts: {
     return { ok: false, error: "That code isn’t right." };
   }
 
-  await db.from("otp_codes").update({ consumed_at: new Date().toISOString() }).eq("id", data.id);
-  return { ok: true };
+  if (consume) await consumeOtp(data.id);
+  return { ok: true, id: data.id };
+}
+
+/** Uses a code up so it can never be entered again. */
+export async function consumeOtp(id: string) {
+  await createServiceClient().from("otp_codes").update({ consumed_at: new Date().toISOString() }).eq("id", id);
 }

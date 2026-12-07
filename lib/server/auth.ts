@@ -60,7 +60,11 @@ export const getProfile = cache(async (userId: string): Promise<Profile | null> 
 const BLOCKED_STATUSES = new Set(["suspended", "banned", "blocked"]);
 
 export function isBlocked(profile: Profile | null) {
-  return !!profile?.user_status && BLOCKED_STATUSES.has(profile.user_status.toLowerCase());
+  return isBlockedStatus(profile?.user_status);
+}
+
+export function isBlockedStatus(status: string | null | undefined) {
+  return !!status && BLOCKED_STATUSES.has(status.toLowerCase());
 }
 
 /** For pages and actions that need a signed-in, non-suspended user. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { reportProblem } from "./report";
 
 /**
  * SMS through SMSLenz (https://smslenz.lk/developers/api).
@@ -26,6 +27,7 @@ export async function sendSms(phone07: string, message: string): Promise<SmsResu
     }
     const missing = [!userId && "SMSLENZ_UID", !apiKey && "SMSLENZ_API_KEY", !senderId && "SMSLENZ_SENDER_ID"].filter(Boolean);
     console.error(`SMS is not configured — missing ${missing.join(", ")} in the server environment.`);
+    reportProblem(`SMS not configured: missing ${missing.join(", ")}`, "sms");
     return { ok: false, reason: "not_configured" };
   }
 
@@ -41,11 +43,13 @@ export async function sendSms(phone07: string, message: string): Promise<SmsResu
     if (!res.ok || !data?.success) {
       // e.g. low balance or an unapproved sender ID — logged for the admin.
       console.error("SMS rejected by SMSLenz:", res.status, String(data?.message ?? "").slice(0, 200));
+      reportProblem(`SMS rejected by SMSLenz (${res.status}): ${String(data?.message ?? "").slice(0, 150)}`, "sms");
       return { ok: false, reason: "rejected" };
     }
     return { ok: true };
   } catch (err) {
     console.error("SMS provider unreachable:", (err as Error).message);
+    reportProblem(`SMS provider unreachable: ${(err as Error).message}`, "sms");
     return { ok: false, reason: "unreachable" };
   }
 }

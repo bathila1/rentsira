@@ -10,6 +10,8 @@ import { createServiceClient, createUserClient, ownerPhotoPrefix, PHOTO_BUCKET }
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { notifyAdmins } from "@/lib/server/notify";
 import { issueOtp, verifyOtp } from "@/lib/server/otp";
+import { markPhoneVerified, phoneTakenByOther } from "@/lib/server/claims";
+import { isPhoneEmail } from "@/lib/phone-account";
 import { clientIp, hashIp } from "@/lib/server/request";
 import { fieldErrors, listingSchema, missingDriverMode, profileSchema, vehicleRow, type ListingInput } from "@/lib/validation";
 
@@ -236,9 +238,16 @@ export async function setEnquiryStatus(id: string, status: (typeof ENQUIRY_STATU
 // ─── Profile + phone verification ───────────────────────────
 
 export async function updateProfile(input: { full_name: string; phone: string; phoneWhatsapp: string }): Promise<Result> {
-  const { user } = await requireUser();
+  const { user, profile } = await requireUser();
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
+
+  // A mobile-number account signs in with its number: changing it here would
+  // lock them out after their next sign-out. Number changes go through us.
+  if (isPhoneEmail(user.email) && profile?.phone && parsed.data.phone !== profile.phone) {
+    const msg = "Your mobile number is how you sign in. To change it, WhatsApp us on 076 479 0033.";
+    return { ok: false, error: msg, fields: { phone: msg } };
+  }
 
   const supabase = await createUserClient();
   // Changing the phone number clears verification (enforced by a DB trigger).
@@ -262,6 +271,9 @@ export async function sendPhoneCode(): Promise<Result> {
   if (profile.phone_verified) return { ok: true };
   const phone = profileSchema.shape.phone.safeParse(profile.phone);
   if (!phone.success) return { ok: false, error: "Your saved number isn’t a valid Sri Lankan mobile. Update it first." };
+  if (await phoneTakenByOther(phone.data, user.id)) {
+    return { ok: false, error: "This number is already verified on another renta.lk account. Use a different number, or sign in to that account." };
+  }
 
   const res = await issueOtp({ phone: phone.data, purpose: "owner_phone", userId: user.id, ipHash: hashIp(await clientIp()) });
   return res.ok ? { ok: true } : res;
@@ -274,39 +286,14 @@ export async function confirmPhoneCode(code: string): Promise<Result> {
   const phone = profileSchema.shape.phone.safeParse(profile?.phone ?? "");
   if (!phone.success) return { ok: false, error: "Add your mobile number first." };
 
+  // One verified account per number (it will become the sign-in later).
+  if (await phoneTakenByOther(phone.data, user.id)) {
+    return { ok: false, error: "This number is already verified on another renta.lk account. Use a different number, or sign in to that account." };
+  }
   const res = await verifyOtp({ phone: phone.data, purpose: "owner_phone", code: code.trim(), userId: user.id });
   if (!res.ok) return res;
 
-  const db = createServiceClient();
-  await db
-    .from("profiles")
-    .update({ phone_verified: true, phone_verified_at: new Date().toISOString() })
-    .eq("id", user.id);
-  // Listings that were waiting only for verification go live now.
-  await db
-    .from("uploaded_rent_vehicles")
-    .update({ status: "active" })
-    .eq("seller_id", user.id)
-    .eq("status", "pending_review")
-    .is("reject_reason", null);
-  // Item ads too — except ones still waiting for a new item type's approval.
-  // (Ignored if the items table doesn't exist yet.)
-  await db
-    .from("item_listings")
-    .update({ status: "active" })
-    .eq("owner_id", user.id)
-    .eq("status", "pending_review")
-    .is("reject_reason", null)
-    .is("pending_type_id", null);
-  // Ads an admin posted for this number (once published) and a business page
-  // made for it move into this account: the verified number proves it's them.
-  await db
-    .from("uploaded_rent_vehicles")
-    .update({ seller_id: user.id })
-    .is("seller_id", null)
-    .eq("manual_seller_phone", phone.data)
-    .in("status", ["active", "paused"]);
-  await db.from("businesses").update({ owner_id: user.id }).is("owner_id", null).eq("phone", phone.data);
+  await markPhoneVerified(user.id, phone.data);
   refreshPublic();
   revalidatePath("/dashboard", "layout");
   return { ok: true };

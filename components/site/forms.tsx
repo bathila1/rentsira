@@ -125,13 +125,21 @@ export function OtpInput({ value, onChange, disabled }: { value: string; onChang
           inputMode="numeric"
           autoComplete={i === 0 ? "one-time-code" : "off"}
           aria-label={`Digit ${i + 1}`}
-          maxLength={1}
+          maxLength={i === 0 ? 6 : 1}
           disabled={disabled}
           value={d.trim()}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(-1);
-            set(i, v || " ");
-            if (v && i < 5) refs.current[i + 1]?.focus();
+            const all = e.target.value.replace(/\D/g, "");
+            // The phone's "From Messages" autofill (and some keyboards' paste)
+            // puts the whole code into one box: spread it across all six.
+            if (all.length > 1) {
+              const full = (i === 0 ? all : digits.slice(0, i).join("").replace(/\s/g, "") + all).slice(0, 6);
+              onChange(full);
+              refs.current[Math.min(full.length, 5)]?.focus();
+              return;
+            }
+            set(i, all || " ");
+            if (all && i < 5) refs.current[i + 1]?.focus();
           }}
           onKeyDown={(e) => {
             if (e.key === "Backspace" && !d.trim() && i > 0) refs.current[i - 1]?.focus();

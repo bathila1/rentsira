@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createPublicClient } from "@/utils/supabase/public";
 import { isOwnStorageUrl } from "@/lib/storage-url";
+import { reportProblem } from "@/lib/server/report";
 import { getItemInventoryRows } from "@/lib/items";
 import {
   type Category,
@@ -267,6 +268,7 @@ export async function findListings(
 
   if (error) {
     console.error("findListings failed:", error.message);
+    reportProblem(`Listings couldn’t load: ${error.message}`, "data");
     return { items: [], total: 0 };
   }
   return { items: ((data ?? []) as unknown as Row[]).map(toListing), total: count ?? 0 };

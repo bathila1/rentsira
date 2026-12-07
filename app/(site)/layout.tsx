@@ -11,6 +11,7 @@ import FooterGate from "@/components/site/FooterGate";
 import NavProgress from "@/components/site/NavProgress";
 import SessionKeeper from "@/components/site/SessionKeeper";
 import ErrorRevealer from "@/components/site/ErrorRevealer";
+import ErrorReporter from "@/components/site/ErrorReporter";
 import WelcomeVideo from "@/components/site/WelcomeVideo";
 import { getWelcomeVideo } from "@/lib/welcome";
 import { Suspense } from "react";
@@ -88,6 +89,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <HelpWhatsApp />
         <SessionKeeper />
         <ErrorRevealer />
+        <ErrorReporter />
         {welcome && <WelcomeVideo src={welcome} />}
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics />
