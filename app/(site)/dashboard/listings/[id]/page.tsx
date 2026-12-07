@@ -1,3 +1,4 @@
+import { toDriverMode } from "@/lib/listings";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/server/auth";
 import { createUserClient } from "@/lib/server/supabase";
@@ -10,7 +11,8 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
   const supabase = await createUserClient();
   const { data: v } = await supabase
     .from("uploaded_rent_vehicles")
-    .select("type, make, model, year, fuel_type, seat_count, with_driver, district, daily_rate, weekly_rate, monthly_rate, description, latitude, longitude, image_urls")
+    // "*": driver_mode only exists after 20261211_driver_both.sql.
+    .select("*")
     .eq("id", id)
     .eq("seller_id", user.id)
     .maybeSingle();
@@ -30,6 +32,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
           fuel_type: v.fuel_type ?? "",
           seat_count: v.seat_count ? String(v.seat_count) : "",
           with_driver: !!v.with_driver,
+          driver_mode: toDriverMode(v.driver_mode, v.with_driver),
           district: v.district ?? "",
           daily_rate: v.daily_rate ? String(v.daily_rate) : "",
           weekly_rate: v.weekly_rate ? String(v.weekly_rate) : "",

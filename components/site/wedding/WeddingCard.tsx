@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { formatRs, type Listing } from "@/lib/listings";
+import { driverLabel, formatRs, type Listing } from "@/lib/listings";
 import { RingsMark } from "./Art";
 
 /** A wedding car in the collection: tall photo, gold hairline, serif title. */
 export default function WeddingCard({ listing: l, priority = false }: { listing: Listing; priority?: boolean }) {
-  const meta = [l.districtName, l.seats ? `${l.seats} seats` : null, l.withDriver ? "With chauffeur" : null].filter(Boolean);
+  const meta = [l.districtName, l.seats ? `${l.seats} seats` : null, l.driverMode !== "self" ? driverLabel(l.driverMode, true) : null].filter(Boolean);
   return (
     <Link href={l.url} className="group wed-lift flex flex-col overflow-hidden rounded-[26px] bg-surface shadow-[var(--shadow-card)]">
       <div className="relative aspect-[4/3] overflow-hidden bg-sunken sm:aspect-[5/4]">

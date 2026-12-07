@@ -10,7 +10,7 @@ import { isAllowedVideoUrl } from "@/lib/welcome";
 import { PHOTO_BUCKET } from "@/lib/server/supabase";
 import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { CONFIRM_DAYS, newConfirmToken, publishAssisted, sendConfirmation } from "@/lib/server/assisted";
-import { businessSchema, fieldErrors, listingSchema, slMobile, type BusinessInput, type ListingInput } from "@/lib/validation";
+import { businessSchema, fieldErrors, listingSchema, missingDriverMode, slMobile, vehicleRow, type BusinessInput, type ListingInput } from "@/lib/validation";
 import { checkSlug } from "@/app/(site)/dashboard/business/actions";
 import { ALL_CATEGORIES, getCategory, getSection, itemSynonyms, slugify } from "@/lib/catalog";
 
@@ -381,8 +381,8 @@ export async function saveAssistedListing(
   if (!parsed.data.image_urls.every((u) => u.startsWith(bucket))) return { ok: false, error: "Upload the photos here, not from links." };
 
   const db = createServiceClient();
-  const row = {
-    ...parsed.data,
+  const row: Record<string, unknown> = {
+    ...vehicleRow(parsed.data),
     manual_seller_name: who.data.name,
     manual_seller_phone: who.data.phone,
     business_id: businessId,
@@ -393,7 +393,11 @@ export async function saveAssistedListing(
     const { data: existing } = await db.from("uploaded_rent_vehicles").select("seller_id, status").eq("id", listingId).maybeSingle();
     if (!existing) return { ok: false, error: "Ad not found." };
     if (existing.seller_id) return { ok: false, error: "This ad belongs to an owner’s account — they edit it from their dashboard." };
-    const { error } = await db.from("uploaded_rent_vehicles").update(row).eq("id", listingId);
+    let { error } = await db.from("uploaded_rent_vehicles").update(row).eq("id", listingId);
+    if (missingDriverMode(error)) {
+      delete row.driver_mode;
+      ({ error } = await db.from("uploaded_rent_vehicles").update(row).eq("id", listingId));
+    }
     if (error) return { ok: false, error: /business_id/.test(error.message) ? "Run the 20261210 migration in Supabase first." : error.message };
 
     let smsError: string | undefined;
@@ -418,11 +422,12 @@ export async function saveAssistedListing(
     return { ok: true, id: listingId, smsError };
   }
 
-  const { data, error } = await db
-    .from("uploaded_rent_vehicles")
-    .insert({ ...row, seller_id: null, status: "awaiting_owner" })
-    .select("id")
-    .single();
+  const insert = () => db.from("uploaded_rent_vehicles").insert({ ...row, seller_id: null, status: "awaiting_owner" }).select("id").single();
+  let { data, error } = await insert();
+  if (missingDriverMode(error)) {
+    delete row.driver_mode;
+    ({ data, error } = await insert());
+  }
   if (error || !data) {
     return { ok: false, error: /business_id|status_check|awaiting/.test(error?.message ?? "") ? "Run the 20261210 migration in Supabase first." : "Couldn’t save the ad. Try again." };
   }

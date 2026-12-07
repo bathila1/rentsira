@@ -28,6 +28,8 @@ type FormState = {
   /** Not asked any more; older ads keep theirs. */
   fuel_type: (typeof FUEL_TYPES)[number] | "";
   seat_count: string; with_driver: boolean; district: string;
+  /** Self-drive, with a driver, or both — with_driver follows it. */
+  driver_mode?: "self" | "driver" | "both";
   daily_rate: string; weekly_rate: string; monthly_rate: string;
   description: string; latitude: number | null; longitude: number | null;
   image_urls: string[];
@@ -36,7 +38,7 @@ type FormState = {
 /** Fields each step owns, so validation only nags about the current step. */
 const STEP_FIELDS: (keyof FormState)[][] = [
   ["type", "image_urls"],
-  ["make", "model", "seat_count", "with_driver", "daily_rate", "weekly_rate", "monthly_rate"],
+  ["make", "model", "seat_count", "with_driver", "driver_mode", "daily_rate", "weekly_rate", "monthly_rate"],
   ["district", "description", "latitude", "longitude"],
 ];
 
@@ -217,7 +219,7 @@ export default function ListingForm({
                   type="button"
                   role="radio"
                   aria-checked={f.type === t}
-                  onClick={() => setF((p) => ({ ...p, type: t, ...(t === "Wedding Hire" ? { with_driver: true } : {}) }))}
+                  onClick={() => setF((p) => ({ ...p, type: t, ...(t === "Wedding Hire" ? { with_driver: true, driver_mode: "driver" as const } : {}) }))}
                   className={`chip ${f.type === t ? "chip-active" : ""}`}
                 >
                   {TYPE_LABEL[t]}
@@ -275,9 +277,13 @@ export default function ListingForm({
             <span className="text-[13px] font-medium text-ink-2">Driver</span>
             <Segmented
               label="Driver"
-              value={f.with_driver ? "yes" : "no"}
-              onChange={(v) => set("with_driver", v === "yes")}
-              options={[{ value: "no", label: "Self-drive" }, { value: "yes", label: "With driver" }]}
+              value={f.driver_mode ?? (f.with_driver ? "driver" : "self")}
+              onChange={(v) => setF((p) => ({ ...p, driver_mode: v, with_driver: v !== "self" }))}
+              options={[
+                { value: "self", label: "Self-drive" },
+                { value: "driver", label: wedding ? "Chauffeur" : "With driver" },
+                { value: "both", label: "Both" },
+              ]}
             />
           </div>
           {!wedding && (

@@ -5,6 +5,7 @@ import Icon from "@/components/site/Icon";
 import { requireAdmin } from "@/lib/server/auth";
 import { createServiceClient } from "@/lib/server/supabase";
 import { confirmMessage, confirmUrl, vehiclePath, waNumber } from "@/lib/server/assisted";
+import { toDriverMode } from "@/lib/listings";
 import ListingForm from "@/app/(site)/dashboard/ListingForm";
 import { confirmForCustomer, moderateListing, resendConfirmation } from "../../actions";
 import { AdminButton } from "../../controls";
@@ -63,7 +64,7 @@ export default async function AdminAssistedListing({
           id={id}
           initial={{
             type: l.type, make: l.make ?? "", model: l.model ?? "", year: l.year ? String(l.year) : "",
-            fuel_type: l.fuel_type ?? "", seat_count: l.seat_count ? String(l.seat_count) : "", with_driver: !!l.with_driver,
+            fuel_type: l.fuel_type ?? "", seat_count: l.seat_count ? String(l.seat_count) : "", with_driver: !!l.with_driver, driver_mode: toDriverMode(l.driver_mode, l.with_driver),
             district: l.district ?? "", daily_rate: l.daily_rate ? String(l.daily_rate) : "", weekly_rate: l.weekly_rate ? String(l.weekly_rate) : "",
             monthly_rate: l.monthly_rate ? String(l.monthly_rate) : "", description: l.description ?? "", latitude: l.latitude, longitude: l.longitude,
             image_urls: l.image_urls ?? [],

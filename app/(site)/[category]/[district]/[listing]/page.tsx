@@ -11,6 +11,7 @@ import { cityPath, getSection, listingIdFromSlug } from "@/lib/catalog";
 import { findItems, getItem } from "@/lib/items";
 import { findCategory } from "@/lib/item-types";
 import {
+  driverLabel,
   findListings,
   formatRs,
   getListing,
@@ -65,7 +66,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
           l.delivery ? " Delivery available." : ""
         } Call or WhatsApp the owner directly — no booking fee.`
       : `Rent this ${l.title} in ${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}. ${
-          l.withDriver ? "Available with a driver." : "Self-drive."
+          l.driverMode === "both" ? "Self-drive or with a driver." : l.withDriver ? "Available with a driver." : "Self-drive."
         }${l.seats ? ` ${l.seats} seats.` : ""}${l.fuel ? ` ${l.fuel}.` : ""} Call or WhatsApp the owner directly — no booking fee.`;
   // Generated 1200×630 JPEG of the ad's own photo + title + price: WhatsApp
   // and Facebook won't preview the raw WebP photos reliably.
@@ -155,7 +156,7 @@ export default async function ListingRoute({ params }: Params) {
               <p className="text-[15px] text-ink-2">
                 {isItem
                   ? [l.delivery ? "Delivery available" : "Pick up from owner", l.town, l.districtName].filter(Boolean).join(" · ")
-                  : `${l.withDriver ? (wedding ? "With chauffeur" : "Available with a driver") : "Self-drive"} · ${l.districtName}`}
+                  : `${l.driverMode === "driver" && !wedding ? "Available with a driver" : driverLabel(l.driverMode, wedding)} · ${l.districtName}`}
               </p>
             </div>
 
@@ -353,7 +354,7 @@ function Specs({ l }: { l: Listing }) {
   const specs = [
     l.seats && { icon: "seat", label: "Seats", value: String(l.seats) },
     l.fuel && { icon: "fuel", label: "Fuel", value: l.fuel },
-    { icon: "steering", label: "Driver", value: l.withDriver ? (l.category.slug === "wedding-car-rent" ? "Chauffeur" : "With driver") : "Self-drive" },
+    { icon: "steering", label: "Driver", value: l.driverMode === "driver" && l.category.slug === "wedding-car-rent" ? "Chauffeur" : driverLabel(l.driverMode, l.category.slug === "wedding-car-rent") },
     l.year && { icon: "calendar", label: "Year", value: String(l.year) },
   ].filter(Boolean) as { icon: string; label: string; value: string }[];
 

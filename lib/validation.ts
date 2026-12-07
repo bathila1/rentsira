@@ -37,6 +37,8 @@ const plain = (max: number) =>
 
 export const VEHICLE_TYPES = ["Car", "Van", "Wedding Hire", "Bus", "Bike", "3wheel", "Lorry", "Truck", "Trailer", "Other"] as const;
 export const FUEL_TYPES = ["Petrol", "Diesel", "Hybrid", "Electric"] as const;
+/** Self-drive, with a driver, or the owner offers both. */
+export const DRIVER_MODES = ["self", "driver", "both"] as const;
 
 const districtNames = DISTRICTS.map((d) => d.name) as [string, ...string[]];
 const thisYear = new Date().getFullYear();
@@ -59,6 +61,7 @@ export const listingSchema = z.object({
     .transform((v) => (v ? v : null)),
   seat_count: z.coerce.number().int().min(1).max(80),
   with_driver: z.boolean(),
+  driver_mode: z.enum(DRIVER_MODES).optional(),
   district: z.enum(districtNames, { errorMap: () => ({ message: "Choose your district" }) }),
   daily_rate: z.coerce.number().int().min(100, "Enter a daily rate").max(10_000_000),
   weekly_rate: optionalRate,
@@ -69,6 +72,18 @@ export const listingSchema = z.object({
   image_urls: z.array(z.string().url().max(400)).min(1, "Add at least one photo").max(10),
 });
 export type ListingInput = z.input<typeof listingSchema>;
+
+/**
+ * The row to store: driver_mode decides, and with_driver follows it (true
+ * for "driver" and "both"), since searches for a driver filter on it.
+ */
+export function vehicleRow<T extends { with_driver: boolean; driver_mode?: (typeof DRIVER_MODES)[number] }>(v: T) {
+  const driver_mode = v.driver_mode ?? (v.with_driver ? "driver" : "self");
+  return { ...v, driver_mode, with_driver: driver_mode !== "self" };
+}
+
+/** Before 20261211_driver_both.sql the column doesn't exist: save without it. */
+export const missingDriverMode = (e: { message?: string } | null | undefined) => !!e && /driver_mode/.test(e.message ?? "");
 
 // ─── Item ads (everything that isn't a vehicle) ─────────────
 

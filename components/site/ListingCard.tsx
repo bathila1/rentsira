@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "./Icon";
-import { formatRs, type Listing } from "@/lib/listings";
+import { driverLabel, formatRs, type Listing } from "@/lib/listings";
 
 export default function ListingCard({
   listing,
@@ -16,7 +16,7 @@ export default function ListingCard({
   const meta =
     l.kind === "item"
       ? [l.town || l.districtName, l.delivery ? "Delivers" : null].filter(Boolean)
-      : [l.districtName, l.seats ? `${l.seats} seats` : null, l.withDriver ? "With driver" : "Self-drive"].filter(Boolean);
+      : [l.districtName, l.seats ? `${l.seats} seats` : null, driverLabel(l.driverMode)].filter(Boolean);
   if (typeof l.distanceKm === "number") meta.unshift(l.distanceKm < 1 ? "Under 1 km" : `${Math.round(l.distanceKm)} km away`);
   // Items priced only per event show that price instead of "Ask owner".
   const price = l.dailyRate ?? l.eventRate ?? null;

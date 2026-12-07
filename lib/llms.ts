@@ -1,7 +1,7 @@
 import "server-only";
 import { absoluteUrl } from "@/utils/seo";
 import { categoriesInSection, cityPath, DISTRICTS, SECTIONS } from "@/lib/catalog";
-import { countFor, findListings, formatRs, getInventory, minRateFor, type Listing } from "@/lib/listings";
+import { countFor, driverLabel, findListings, formatRs, getInventory, minRateFor, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { getApprovedItemTypes } from "@/lib/item-types";
 import { settingsData } from "@/settings";
@@ -81,7 +81,7 @@ export async function buildLlmsTxt({ full }: { full: boolean }): Promise<string>
       const price = l.dailyRate ? `${formatRs(l.dailyRate)}/day` : l.eventRate ? `${formatRs(l.eventRate)}/event` : "price on request";
       const extra =
         l.kind === "vehicle"
-          ? [l.seats ? `${l.seats} seats` : null, l.withDriver ? "with driver" : "self-drive", l.fuel].filter(Boolean).join(", ")
+          ? [l.seats ? `${l.seats} seats` : null, driverLabel(l.driverMode).toLowerCase(), l.fuel].filter(Boolean).join(", ")
           : [l.delivery ? "delivery available" : null, l.quantity && l.quantity > 1 ? `${l.quantity} available` : null].filter(Boolean).join(", ");
       out(`- [${md(l.title)}](${absoluteUrl(l.url)}) — ${md(l.category.noun)}, ${l.town ? `${md(l.town)}, ` : ""}${l.districtName}. ${price}${extra ? `. ${md(extra)}` : ""}.`);
     }

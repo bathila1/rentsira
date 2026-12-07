@@ -85,6 +85,7 @@ function toListing(r: Row, approved: Category[]): Listing {
     fuel: null,
     seats: null,
     withDriver: false,
+    driverMode: "self",
     images: (r.image_urls ?? []).filter(isOwnStorageUrl),
     boosted: rank > 0,
     featured: rank === 2,

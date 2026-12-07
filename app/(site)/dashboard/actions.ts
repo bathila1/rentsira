@@ -11,7 +11,7 @@ import { rateLimit, tooManyMessage } from "@/lib/server/ratelimit";
 import { notifyAdmins } from "@/lib/server/notify";
 import { issueOtp, verifyOtp } from "@/lib/server/otp";
 import { clientIp, hashIp } from "@/lib/server/request";
-import { fieldErrors, listingSchema, profileSchema, type ListingInput } from "@/lib/validation";
+import { fieldErrors, listingSchema, missingDriverMode, profileSchema, vehicleRow, type ListingInput } from "@/lib/validation";
 
 /**
  * Owner actions. Each one: re-checks the session, validates input, rate
@@ -90,7 +90,7 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const v = parsed.data;
 
-  const row = { ...v, make: v.make, model: v.model };
+  const row: Record<string, unknown> = vehicleRow(v);
   const supabase = await createUserClient();
 
   // Photos must be ones this owner uploaded — or already on this ad (an ad we
@@ -107,13 +107,12 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
 
   if (id) {
     if (!uuid.test(id)) return { ok: false, error: "Listing not found." };
-    const { data, error } = await supabase
-      .from("uploaded_rent_vehicles")
-      .update(row)
-      .eq("id", id)
-      .eq("seller_id", user.id)
-      .select("*")
-      .maybeSingle();
+    const update = () => supabase.from("uploaded_rent_vehicles").update(row).eq("id", id).eq("seller_id", user.id).select("*").maybeSingle();
+    let { data, error } = await update();
+    if (missingDriverMode(error)) {
+      delete row.driver_mode;
+      ({ data, error } = await update());
+    }
     if (error || !data) return { ok: false, error: "Couldn’t save that listing." };
     refreshPublic();
     return { ok: true, data: { id, pending: data.status === "pending_review" } };
@@ -128,11 +127,12 @@ export async function saveListing(id: string | null, input: ListingInput): Promi
     return { ok: false, error: "You’ve reached the listing limit for your account. Contact us to raise it." };
   }
 
-  const { data, error } = await supabase
-    .from("uploaded_rent_vehicles")
-    .insert({ ...row, seller_id: user.id })
-    .select("*")
-    .single();
+  const insert = () => supabase.from("uploaded_rent_vehicles").insert({ ...row, seller_id: user.id }).select("*").single();
+  let { data, error } = await insert();
+  if (missingDriverMode(error)) {
+    delete row.driver_mode;
+    ({ data, error } = await insert());
+  }
   if (error || !data) return { ok: false, error: "Couldn’t create the listing. Please try again." };
   refreshPublic();
   notifyAdmins({

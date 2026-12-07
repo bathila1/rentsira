@@ -51,7 +51,7 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
           category={listing?.category.slug ?? (wedding ? "wedding-car-rent" : null)}
           defaultDistrict={listing?.district?.name ?? ""}
           wedding={wedding}
-          withDriverDefault={listing?.withDriver ?? false}
+          withDriverDefault={listing?.driverMode === "driver"}
         />
       </div>
     </section>

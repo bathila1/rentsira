@@ -10,7 +10,7 @@ export default async function NewListingPage({ searchParams }: { searchParams: P
       <h1 className="sr-only">{wedding ? "List your wedding car" : "Post a vehicle"}</h1>
       <ListingForm
         id={null}
-        initial={wedding ? { type: "Wedding Hire", with_driver: true } : undefined}
+        initial={wedding ? { type: "Wedding Hire", with_driver: true, driver_mode: "driver" } : undefined}
         profile={{ name: profile?.full_name ?? "", phone: profile?.phone ?? "" }}
       />
     </div>

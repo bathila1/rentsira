@@ -25,6 +25,11 @@ import {
 /** Columns public pages may read. Never select("*") on a public page. */
 const COLUMNS =
   "id, created_at, type, make, model, year, seller_id, image_urls, fuel_type, with_driver, daily_rate, weekly_rate, monthly_rate, latitude, longitude, district, bumped_until, featured_until, boost_rank, description, seat_count, manual_seller_name, manual_seller_phone";
+/** Added by 20261211_driver_both.sql; read only once the column exists. */
+const DRIVER_MODE = ", driver_mode";
+/** Until when to leave driver_mode out after finding it missing (re-checked every 5 min). */
+let driverModeUntil = 0;
+const isDriverModeMissing = (e: { code?: string; message?: string } | null) => !!e && /driver_mode/.test(e.message ?? "");
 
 /** Active listings only, with boost_rank (2 featured, 1 bumped, 0 regular). */
 const VIEW = "listings_public";
@@ -45,7 +50,7 @@ const viewMissing = (e: { code?: string } | null) => !!e && (e.code === "PGRST20
 function source(): { table: string; columns: string; v1: boolean } {
   return Date.now() < baseUntil
     ? { table: BASE, columns: BASE_COLUMNS, v1: true }
-    : { table: VIEW, columns: COLUMNS, v1: false };
+    : { table: VIEW, columns: COLUMNS + (Date.now() < driverModeUntil ? "" : DRIVER_MODE), v1: false };
 }
 
 function markViewMissing() {
@@ -63,6 +68,7 @@ type Row = {
   image_urls: string[] | null;
   fuel_type: string | null;
   with_driver: boolean | null;
+  driver_mode?: string | null;
   daily_rate: number | null;
   weekly_rate: number | null;
   monthly_rate: number | null;
@@ -97,6 +103,8 @@ export type Listing = {
   fuel: string | null;
   seats: number | null;
   withDriver: boolean;
+  /** self, driver, or both (owner offers either). */
+  driverMode: DriverMode;
   images: string[];
   /** Bumped or featured right now. */
   boosted: boolean;
@@ -147,6 +155,7 @@ function toListing(r: Row): Listing {
     fuel: r.fuel_type,
     seats: r.seat_count,
     withDriver: !!r.with_driver,
+    driverMode: toDriverMode(r.driver_mode, r.with_driver),
     images: (r.image_urls ?? []).filter(isOwnStorageUrl),
     boosted: rank > 0,
     featured: rank === 2,
@@ -161,6 +170,17 @@ function toListing(r: Row): Listing {
 }
 
 const positive = (n: number | null) => (typeof n === "number" && n > 0 ? n : null);
+
+export type DriverMode = "self" | "driver" | "both";
+export function toDriverMode(mode: string | null | undefined, withDriver: boolean | null | undefined): DriverMode {
+  return mode === "both" || mode === "driver" || mode === "self" ? mode : withDriver ? "driver" : "self";
+}
+/** "Self-drive", "With driver" or "Self-drive or with driver". */
+export function driverLabel(mode: DriverMode, chauffeur = false) {
+  if (mode === "both") return chauffeur ? "With or without chauffeur" : "Self-drive or with driver";
+  if (mode === "driver") return chauffeur ? "With chauffeur" : "With driver";
+  return "Self-drive";
+}
 
 
 /** Escapes % _ and \ so user text is matched literally by ilike. */
@@ -235,6 +255,11 @@ export async function findListings(
   };
 
   let { data, count, error } = await run();
+  // Before 20261211_driver_both.sql: read without driver_mode, don't fall back to v1.
+  if (isDriverModeMissing(error)) {
+    driverModeUntil = Date.now() + 5 * 60_000;
+    ({ data, count, error } = await run());
+  }
   if (viewMissing(error) && !source().v1) {
     markViewMissing();
     ({ data, count, error } = await run());
@@ -255,6 +280,10 @@ export const getListing = cache(async (id: string): Promise<Listing | null> => {
     return supabase.from(src.table).select(src.columns).eq("id", id).maybeSingle();
   };
   let { data, error } = await run();
+  if (isDriverModeMissing(error)) {
+    driverModeUntil = Date.now() + 5 * 60_000;
+    ({ data, error } = await run());
+  }
   if (viewMissing(error) && !source().v1) {
     markViewMissing();
     ({ data, error } = await run());

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import { createServiceClient } from "@/lib/server/supabase";
 import { vehiclePath } from "@/lib/server/assisted";
-import { formatRs } from "@/lib/listings";
+import { driverLabel, formatRs, toDriverMode } from "@/lib/listings";
 import ConfirmButtons from "./ConfirmButtons";
 
 export const metadata: Metadata = { title: "Check your ad — renta.lk", robots: { index: false, follow: false } };
@@ -20,7 +20,7 @@ export default async function ConfirmAdPage({ params }: { params: Promise<{ toke
   const { data: c } = valid
     ? await createServiceClient()
         .from("ad_confirmations")
-        .select("name, phone, expires_at, confirmed_at, listing:uploaded_rent_vehicles(id, make, model, year, type, district, daily_rate, image_urls, description, with_driver, seat_count, fuel_type, status)")
+        .select("name, phone, expires_at, confirmed_at, listing:uploaded_rent_vehicles(*)")
         .eq("token", token)
         .maybeSingle()
     : { data: null };
@@ -38,7 +38,7 @@ export default async function ConfirmAdPage({ params }: { params: Promise<{ toke
 
   const title = [l.make, l.model, l.year].filter(Boolean).join(" ") || l.type;
   const photos: string[] = l.image_urls ?? [];
-  const facts = [l.district, l.seat_count ? `${l.seat_count} seats` : null, l.fuel_type, l.with_driver ? "With driver" : "Self-drive"].filter(Boolean);
+  const facts = [l.district, l.seat_count ? `${l.seat_count} seats` : null, l.fuel_type, driverLabel(toDriverMode(l.driver_mode, l.with_driver))].filter(Boolean);
 
   return (
     <section className="wrap flex max-w-xl flex-col gap-5 py-6 sm:py-12">
