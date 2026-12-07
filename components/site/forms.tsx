@@ -39,7 +39,14 @@ export function revealFirstError(root?: HTMLElement | null) {
       const scope: ParentNode = root ?? document;
       const msg = scope.querySelector<HTMLElement>("[data-field-error]") ?? scope.querySelector<HTMLElement>("[role=alert]");
       if (!msg) return;
-      const field = msg.closest("label, section, fieldset")?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea");
+      // The control the message belongs to — only a visible one (a photo
+      // picker's real <input type=file> is hidden; its "Add photos" button isn't).
+      const visible = (el: HTMLElement) => el.getClientRects().length > 0 && !el.hasAttribute("disabled");
+      const box = msg.closest("label, section, fieldset");
+      const field = box
+        ? [...box.querySelectorAll<HTMLElement>("input:not([type=hidden]), select, textarea, button")].find(visible)
+        : undefined;
+      // Centre it, so the sticky Back / Next bar never hides it.
       (field ?? msg).scrollIntoView({ behavior: "smooth", block: "center" });
       field?.focus({ preventScroll: true });
     }),

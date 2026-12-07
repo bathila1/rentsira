@@ -60,7 +60,7 @@ export default function BusinessForm({ initial, admin }: { initial?: Partial<Sta
     const check = businessSchema.safeParse(f);
     if (!check.success) {
       setErrors(fieldErrors(check.error));
-      setError("Check the highlighted fields.");
+      setError("");
       revealFirstError(formRef.current);
       return;
     }
@@ -69,8 +69,8 @@ export default function BusinessForm({ initial, admin }: { initial?: Partial<Sta
       setError("");
       const r = admin ? await adminSaveBusiness(admin.id, f) : await saveMyBusiness(f);
       if (!r.ok) {
-        setError(r.error);
-        if (r.fields) setErrors(r.fields);
+        if (r.fields && Object.keys(r.fields).length) setErrors(r.fields);
+        else setError(r.error);
         revealFirstError(formRef.current);
         return;
       }

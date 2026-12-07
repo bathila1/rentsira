@@ -28,6 +28,24 @@ export default function SiteFooter() {
             gear, party items and more. Deal directly with the owner. No
             booking fees.
           </p>
+          {/* Verified on tourist.com — their official badge, as issued. */}
+          <a
+            href="https://tourist.com/p/91326?s=website"
+            target="_blank"
+            rel="noopener"
+            className="mt-1 inline-flex w-fit rounded-xl transition hover:opacity-90"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- their hosted SVG badge, shown exactly as issued */}
+            <img
+              src="https://badge.tourist.com/badge/91326.svg?variant=award&theme=light&msg=discount&lang=en&v=2"
+              width={132}
+              height={156}
+              loading="lazy"
+              decoding="async"
+              alt="Tourist Friendly – up to 15% off with Tourist Card"
+              className="h-auto w-[104px] border-0 sm:w-[112px]"
+            />
+          </a>
         </div>
 
         <FooterCol title="Rent">

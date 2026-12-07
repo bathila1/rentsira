@@ -189,8 +189,8 @@ export function RegisterForm() {
           const token = await human.take();
           const r = await registerAccount({ ...form, email }, token);
           if (!r.ok) {
-            setError(r.error);
-            if (r.fields) setErrors(r.fields);
+            if (r.fields && Object.keys(r.fields).length) setErrors(r.fields);
+            else setError(r.error);
             revealFirstError();
             setBusy(false);
             return;

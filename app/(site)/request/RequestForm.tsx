@@ -88,8 +88,8 @@ export default function RequestForm({
       setError("");
       const r = await sendRequestCode(f.renter_phone, await human.take());
       if (!r.ok) {
-        setError(r.error);
-        if (r.fields) setErrors((e) => ({ ...e, ...r.fields }));
+        if (r.fields && Object.keys(r.fields).length) setErrors((e) => ({ ...e, ...r.fields }));
+        else setError(r.error);
         return;
       }
       setCodeSent(true);
@@ -101,8 +101,8 @@ export default function RequestForm({
       setError("");
       const r = await submitRequest(payload());
       if (!r.ok) {
-        setError(r.error);
-        if (r.fields) setErrors(r.fields);
+        if (r.fields && Object.keys(r.fields).length) setErrors(r.fields);
+        else setError(r.error);
         return;
       }
       setDone(r.data!);

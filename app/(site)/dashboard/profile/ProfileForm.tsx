@@ -31,7 +31,7 @@ export default function ProfileForm({
           const r = await updateProfile(f);
           if (!r.ok) {
             setErrors(r.fields ?? {});
-            setMsg({ tone: "error", text: r.error });
+            if (!r.fields || !Object.keys(r.fields).length) setMsg({ tone: "error", text: r.error });
             return;
           }
           setErrors({});

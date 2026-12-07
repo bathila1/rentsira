@@ -135,7 +135,7 @@ export default function ItemForm({
     const errs = stepErrors(step);
     setErrors(errs);
     if (Object.keys(errs).length) {
-      setError("Check the highlighted fields.");
+      setError("");
       revealFirstError(formRef.current);
       return;
     }
@@ -155,7 +155,7 @@ export default function ItemForm({
     if (!check.success) {
       const all = fieldErrors(check.error);
       setErrors(all);
-      setError("Check the highlighted fields.");
+      setError("");
       const bad = STEP_FIELDS.findIndex((fs) => fs.some((k) => all[k]));
       if (bad >= 0) setStep(bad);
       revealFirstError(formRef.current);
@@ -167,16 +167,16 @@ export default function ItemForm({
       if (!profile.phone || name !== profile.name || phone !== profile.phone) {
         const p = await updateProfile({ full_name: name, phone, phoneWhatsapp: "" });
         if (!p.ok) {
-          setError(p.error);
-          if (p.fields) setErrors(p.fields);
+          if (p.fields && Object.keys(p.fields).length) setErrors(p.fields);
+          else setError(p.error);
           revealFirstError(formRef.current);
           return;
         }
       }
       const r = await saveItem(id, payload());
       if (!r.ok) {
-        setError(r.error);
-        if (r.fields) setErrors(r.fields);
+        if (r.fields && Object.keys(r.fields).length) setErrors(r.fields);
+        else setError(r.error);
         revealFirstError(formRef.current);
         return;
       }
