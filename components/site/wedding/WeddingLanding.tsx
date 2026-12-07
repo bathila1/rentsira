@@ -71,7 +71,7 @@ export default async function WeddingLanding({ category, district }: { category:
             </span>
             <span className="wed-rise block" style={{ ["--d" as string]: "120ms" }}>
               The first drive
-            </span>
+            </span>{" "}
             <span className="wed-rise block italic gold-text" style={{ ["--d" as string]: "260ms" }}>
               of forever.
             </span>
