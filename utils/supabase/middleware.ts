@@ -79,8 +79,10 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     // Keep the query too, so "Post a free ad" from a tent page still has the
     // tent preselected after logging in. safeNext() only accepts same-site paths.
+    // Most people reaching this are new, so they land on Create account (one
+    // tap away from Sign in); admins go straight to Sign in.
     const next = pathname + request.nextUrl.search;
-    url.pathname = "/login";
+    url.pathname = pathname.startsWith("/admin") ? "/login" : "/register";
     url.search = "";
     url.searchParams.set("next", next.slice(0, 300));
     return NextResponse.redirect(url);
@@ -89,10 +91,15 @@ export async function updateSession(request: NextRequest) {
   // Who is an admin is decided on the server from profiles.user_role, in the
   // /admin layout and again inside every admin action (lib/server/auth.ts).
 
+  // Already signed in (sessions last until sign-out): skip the forms and go
+  // where they were heading — a same-site path only, never another site.
   if (user && isAuthPage) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    url.search = "";
+    const next = request.nextUrl.searchParams.get("next") ?? "";
+    const safe = next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") && !next.startsWith("/login") && !next.startsWith("/register");
+    const target = new URL(safe ? next : "/dashboard", request.nextUrl.origin);
+    url.pathname = target.pathname;
+    url.search = target.search;
     return NextResponse.redirect(url);
   }
 

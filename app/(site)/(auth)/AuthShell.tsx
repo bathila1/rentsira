@@ -24,7 +24,7 @@ export default function AuthShell({
       <div className="w-full max-w-sm">
         {mode ? (
           <div role="tablist" aria-label="Account" className="mb-4 grid grid-cols-2 rounded-full bg-sunken p-1">
-            {(["login", "register"] as const).map((m) => (
+            {(["register", "login"] as const).map((m) => (
               <Link
                 key={m}
                 role="tab"

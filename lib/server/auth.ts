@@ -66,7 +66,8 @@ export function isBlocked(profile: Profile | null) {
 /** For pages and actions that need a signed-in, non-suspended user. */
 export async function requireUser(next = "/dashboard") {
   const user = await getUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  // New people far outnumber returning ones here: Create account first.
+  if (!user) redirect(`/register?next=${encodeURIComponent(next)}`);
   const profile = await getProfile(user.id);
   if (isBlocked(profile)) redirect("/unauthorized");
   return { user, profile };
