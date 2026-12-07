@@ -18,7 +18,7 @@ const CDN = (process.env.NEXT_PUBLIC_IMAGE_CDN ?? "").replace(/\/+$/, "");
 /** Sections that have an image in /public/sections. */
 const HAS_IMAGE = new Set([
   "vehicles", "camping-gear", "bbq-party", "sound-lighting", "event-items", "cameras-drones",
-  "tools-machinery", "electronics", "sports-outdoor", "baby-kids", "clothing-costumes", "musical-instruments",
+  "tools-machinery", "electronics", "sports-outdoor", "clothing-costumes", "musical-instruments",
 ]);
 
 export function sectionImage(slug: string): string | null {

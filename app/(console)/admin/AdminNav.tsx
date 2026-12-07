@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/admin/bookings", label: "Old bookings", icon: "calendar" },
   { href: "/admin/orders", label: "Orders", icon: "key" },
   { href: "/admin/products", label: "Prices", icon: "sparkle" },
+  { href: "/admin/searches", label: "Searches", icon: "search" },
   { href: "/admin/errors", label: "Errors", icon: "info" },
   { href: "/admin/settings", label: "Settings", icon: "filter" },
   { href: "/admin/audit", label: "Audit log", icon: "shield" },

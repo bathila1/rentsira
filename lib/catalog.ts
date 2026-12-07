@@ -152,9 +152,11 @@ export const SECTIONS: readonly Section[] = [
   { slug: "tools-machinery", name: "Tools & Machinery", noun: "Tools & machinery", icon: "tool", examples: "Generators · Mixers · Ladders", tagline: "Generators, concrete mixers, scaffolding, ladders and power tools.", tint: "202 138 4", synonyms: ["tools", "toolhire", "machinery", "equipmenthire", "constructionequipment", "buildingequipment"] },
   { slug: "electronics", name: "Electronics", noun: "Electronics", icon: "tv", examples: "Projectors · TVs · Fridges", tagline: "Projectors, TVs, fridges, laptops and gaming consoles.", tint: "13 148 136", synonyms: ["electronic", "electronicitems", "appliances", "electronicsandappliances", "homeappliances"] },
   { slug: "sports-outdoor", name: "Sports & Outdoor", noun: "Sports gear", icon: "ball", examples: "Bicycles · Surfboards · Kayaks", tagline: "Bicycles, surfboards, kayaks and diving gear.", tint: "2 132 199", synonyms: ["sports", "sportsgear", "sportsequipment", "outdoor", "outdoorgear", "watersports"] },
-  { slug: "baby-kids", name: "Baby & Kids", noun: "Baby items", icon: "stroller", examples: "Strollers · Car seats · Cots", tagline: "Strollers, baby car seats and cots for visits and holidays.", tint: "236 72 153", synonyms: ["baby", "babyitems", "babygear", "babyequipment", "kids", "kidsitems"] },
   { slug: "clothing-costumes", name: "Clothing & Costumes", noun: "Clothing & costumes", icon: "shirt", examples: "Sarees · Suits · Costumes", tagline: "Wedding sarees, groom suits, costumes and jewellery for your big day.", tint: "219 39 119", synonyms: ["clothing", "clothes", "costumes", "dress", "dresses", "outfits", "weddingclothes", "bridalwear", "fancydress"] },
   { slug: "musical-instruments", name: "Musical Instruments", noun: "Musical instruments", icon: "music", examples: "Guitars · Keyboards · Drums", tagline: "Guitars, keyboards, drum kits and traditional drums for shows and practice.", tint: "79 70 229", synonyms: ["music", "instruments", "musicalinstrument", "musicalinstruments", "musicequipment", "band"] },
+  // The home for one-of-a-kind rentals that fit nowhere else. Owners name the
+  // item when posting ("Something else"); an admin approves it as a new type.
+  { slug: "unique-rentals", name: "Unique Rentals", noun: "Unique rentals", icon: "sparkle", examples: "Shop frames · Stalls · One-offs", tagline: "One-of-a-kind rentals that don’t fit anywhere else — shop frames, stalls, display stands and more.", tint: "71 85 105", synonyms: ["unique", "uniquerentals", "other", "otherrentals", "others", "misc", "miscellaneous", "special", "anythingelse"] },
 ] as const;
 
 export const VEHICLES_SECTION = SECTIONS[0];
@@ -256,13 +258,6 @@ const ITEM_SEEDS: Seed[] = [
   ["sports-outdoor", "Golf Set", "Golf Sets", ["golfclubs", "golf"]],
   ["sports-outdoor", "Life Jacket", "Life Jackets", ["lifevest", "buoyancyaid"]],
   ["sports-outdoor", "Treadmill", "Treadmills", ["gymequipment", "exercisebike", "dumbbells", "homegym"]],
-  ["baby-kids", "Baby Stroller", "Baby Strollers", ["stroller", "pram", "pushchair"]],
-  ["baby-kids", "Baby Car Seat", "Baby Car Seats", ["carseat", "childseat", "babyseat"]],
-  ["baby-kids", "Baby Cot", "Baby Cots", ["cot", "crib", "babycrib", "playpen"]],
-  ["baby-kids", "High Chair", "High Chairs", ["babychair", "feedingchair"]],
-  ["baby-kids", "Baby Carrier", "Baby Carriers", ["babysling", "babywrap"]],
-  ["baby-kids", "Baby Walker", "Baby Walkers", ["walker"]],
-  ["baby-kids", "Kids Ride-On Car", "Kids Ride-On Cars", ["kidscar", "toycar", "electriccar", "rideon"]],
   ["clothing-costumes", "Wedding Saree", "Wedding Sarees", ["saree", "sari", "osariya", "kandyansaree", "bridalsaree"]],
   ["clothing-costumes", "Groom Suit", "Groom Suits", ["suit", "weddingsuit", "nilame", "nilamesuit", "tuxedo"]],
   ["clothing-costumes", "Wedding Dress", "Wedding Dresses", ["bridaldress", "gown", "weddinggown"]],
@@ -274,6 +269,7 @@ const ITEM_SEEDS: Seed[] = [
   ["musical-instruments", "Drum Kit", "Drum Kits", ["drums", "drumset", "electronicdrums", "cajon"]],
   ["musical-instruments", "Violin", "Violins", ["fiddle", "cello"]],
   ["musical-instruments", "Traditional Drum", "Traditional Drums", ["bera", "geta bera", "getabera", "thammattama", "dawula", "tabla"]],
+  ["unique-rentals", "Shop Frame", "Shop Frames", ["shopframe", "ironframe", "ironshopframe", "stallframe", "stall", "stalls", "kadeframe", "kade", "boothframe", "booth", "popupshop", "marketstall"]],
 ];
 
 /** Spellings people type for an item noun: tentrent, renttent, tenthire, … */

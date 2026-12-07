@@ -156,6 +156,12 @@ const nextConfig: NextConfig = {
       { source: "/seller/profile/edit", destination: "/dashboard/profile", permanent: true },
       { source: "/seller/:path*", destination: "/dashboard", permanent: true },
       { source: "/book", destination: "/request", permanent: true },
+      // "Baby & Kids" was removed (no ads were ever posted there): its old
+      // pages go home instead of showing "not found".
+      ...["baby-kids", "baby-stroller-rent", "baby-car-seat-rent", "baby-cot-rent", "high-chair-rent", "baby-carrier-rent", "baby-walker-rent", "kids-ride-on-car-rent"].flatMap((slug) => [
+        { source: `/${slug}`, destination: "/", permanent: true },
+        { source: `/${slug}/:path*`, destination: "/", permanent: true },
+      ]),
     ];
   },
 

@@ -3,6 +3,7 @@ import { SITE_URL } from "@/utils/seo";
 import { understand, urlFor } from "@/lib/search";
 import { rateLimit } from "@/lib/server/ratelimit";
 import { hashIp, ipFromHeaders } from "@/lib/server/request";
+import { logSearch } from "@/lib/server/search-log";
 
 /**
  * POST /api/search  { query, district?, section? }  →  { url }
@@ -53,13 +54,14 @@ export async function POST(req: NextRequest) {
   const ai = async () => (await rateLimit(`ai:ip:${hashIp(ip)}`, AI_PER_MINUTE, 60)).ok;
   try {
     const intent = await understand({ query, district, section, districtPicked }, { ai });
-    return NextResponse.json(
-      { url: urlFor(intent) },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const url = urlFor(intent);
+    if (query.trim()) logSearch(query, intent, url, hashIp(ip));
+    return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("Search API error:", err instanceof Error ? err.message : err);
     const p = new URLSearchParams({ q: query.trim() });
-    return NextResponse.json({ url: `/search?${p.toString()}` });
+    const url = `/search?${p.toString()}`;
+    if (query.trim()) logSearch(query, null, url, hashIp(ip));
+    return NextResponse.json({ url });
   }
 }

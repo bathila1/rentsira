@@ -424,7 +424,7 @@ function examplesFor(section: string) {
       "tools-machinery": "5 kVA petrol",
       electronics: "Full HD, 4000 lumens",
       "sports-outdoor": "21-speed mountain bike",
-      "baby-kids": "foldable, up to 15 kg",
+      "unique-rentals": "iron, 8 x 6 ft, with roof",
     }[section] ?? "size or brand"
   );
 }

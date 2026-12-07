@@ -22,7 +22,7 @@ export async function buildLlmsTxt({ full }: { full: boolean }): Promise<string>
 
   out("# renta.lk");
   out();
-  out("> renta.lk is Sri Lanka’s rental marketplace. People rent vehicles (cars, vans, wedding cars, buses, bikes, tuk-tuks, lorries) and items (camping gear, BBQ and party machines, sound systems, event and wedding items, cameras, tools, electronics, sports gear, baby items, clothing and costumes, musical instruments) directly from local owners in all 25 districts of Sri Lanka.");
+  out("> renta.lk is Sri Lanka’s rental marketplace. People rent vehicles (cars, vans, wedding cars, buses, bikes, tuk-tuks, lorries) and items (camping gear, BBQ and party machines, sound systems, event and wedding items, cameras, tools, electronics, sports gear, clothing and costumes, musical instruments) directly from local owners in all 25 districts of Sri Lanka.");
   out();
   out("Key facts:");
   out("- Renters contact the owner directly by phone or WhatsApp. There is no booking fee and no commission; price, dates and any deposit are agreed with the owner.");
