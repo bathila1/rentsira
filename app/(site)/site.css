@@ -226,9 +226,17 @@
   .prose-legal h2 {
     @apply mt-10 mb-3 text-[22px] font-bold tracking-[-0.02em] text-ink;
   }
+  .prose-legal h3 {
+    @apply mt-6 mb-2 text-[17px] font-semibold text-ink;
+  }
   .prose-legal p,
   .prose-legal li {
     @apply text-[16px] leading-[1.7] text-ink-2;
+  }
+  .prose-legal p + p,
+  .prose-legal ul + p,
+  .prose-legal p + ul {
+    @apply mt-3;
   }
   .prose-legal ul {
     @apply ml-5 list-disc space-y-2;

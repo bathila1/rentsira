@@ -2,6 +2,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ContactForm from '@/components/ContactForm'
 import { settingsData } from '@/settings'
+import { BUSINESS } from '@/components/site/LegalShell'
 import Link from 'next/link'
 
 import type { Metadata } from 'next'
@@ -125,6 +126,19 @@ export default function ContactPage() {
             </a>
           ))}
         </div>
+
+        {/* ─── BUSINESS DETAILS (PayHere's banks check for these) ─── */}
+        {(BUSINESS.legalName || BUSINESS.address) && (
+          <div className="contact-info-card" style={{ marginBottom: 'var(--space-10)' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 'var(--space-1)' }}>
+              Business details
+            </p>
+            <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{BUSINESS.legalName ?? BUSINESS.tradingName}</p>
+            {BUSINESS.legalName && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Trading as {BUSINESS.tradingName}</p>}
+            {BUSINESS.registrationNo && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Business registration no. {BUSINESS.registrationNo}</p>}
+            {BUSINESS.address && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{BUSINESS.address}</p>}
+          </div>
+        )}
 
         {/* ─── CONTACT FORM ─── */}
         <div className="animate-slide-up">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/site/Icon";
 import { Alert, Spinner } from "@/components/site/forms";
@@ -107,6 +108,11 @@ export default function BoostPicker({
           </div>
           <p className="flex items-center gap-1.5 text-[12px] text-ink-2">
             <Icon name="shield" size={14} /> Secure payment by PayHere. Your card details never reach renta.lk.
+          </p>
+          <p className="text-[12px] text-ink-2">
+            One-off payment in LKR — nothing renews. Starts as soon as payment is confirmed. By paying you agree to our{" "}
+            <Link href="/terms" className="underline underline-offset-2">Terms</Link> and{" "}
+            <Link href="/refund-policy" className="underline underline-offset-2">Refund Policy</Link>.
           </p>
         </section>
       ) : (
