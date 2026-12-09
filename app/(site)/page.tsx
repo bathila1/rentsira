@@ -17,8 +17,8 @@ import { absoluteUrl } from "@/utils/seo";
 import { sectionImage } from "@/lib/images";
 import { ogImage } from "@/lib/og";
 
-// Rebuilt in the background at most every 10 minutes.
-export const revalidate = 600;
+// Rebuilt in the background at most hourly (changes refresh it at once).
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Rent Anything in Sri Lanka — Cars, Vans, Tents, BBQ & More | renta.lk",

@@ -12,8 +12,8 @@ import { sectionDescription, sectionTitle } from "@/lib/content";
 import { ogImage } from "@/lib/og";
 import { breadcrumbJsonLd } from "@/utils/seo";
 
-// Rebuilt in the background at most every 10 minutes.
-export const revalidate = 600;
+// Rebuilt in the background at most hourly (changes refresh it at once).
+export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const inv = await getInventory();

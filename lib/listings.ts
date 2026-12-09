@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createPublicClient } from "@/utils/supabase/public";
 import { isOwnStorageUrl } from "@/lib/storage-url";
 import { reportProblem } from "@/lib/server/report";
-import { getItemInventoryRows } from "@/lib/items";
+import { byNewest, getItemInventoryRows, getItemSnapshot, liveRank, searchWords, SNAPSHOT_CAP } from "@/lib/items";
 import {
   type Category,
   type District,
@@ -136,7 +136,7 @@ function toListing(r: Row): Listing {
   // category portal.
   const base = district ? cityPath(category, district) : `/${category.slug}/sri-lanka`;
 
-  const rank = r.boost_rank ?? (r.bumped_until && new Date(r.bumped_until) > new Date() ? 1 : 0);
+  const rank = liveRank(r);
 
   return {
     kind: "vehicle",
@@ -204,6 +204,73 @@ export type ListingQuery = {
   offset?: number;
 };
 
+/** A snapshot row: the public columns plus which business page the ad is attached to. */
+type SnapRow = Row & { business_id?: string | null };
+
+/** Until when to leave business_id out after finding it missing (re-checked every 5 min). */
+let businessIdUntil = 0;
+
+/**
+ * Every active vehicle ad in one cached read (the whole table is small).
+ *
+ * Why: the site has a few dozen ads but hundreds of pages. One query per page
+ * (list, ad, "similar", business link…) meant ~1,000 separate cached reads,
+ * and each was fetched from the database again whenever anything changed and
+ * crawlers walked the site. Now every public page filters this one copy, so a
+ * change costs a handful of reads, not a thousand. Over SNAPSHOT_CAP ads it
+ * returns null and every function falls back to its own database query.
+ */
+const getVehicleSnapshot = cache(async (): Promise<SnapRow[] | null> => {
+  const supabase = createPublicClient();
+  const run = () => {
+    const src = source();
+    const cols = src.v1 || Date.now() < businessIdUntil ? src.columns : src.columns + ", business_id";
+    return supabase.from(src.table).select(cols).order("created_at", { ascending: false }).limit(SNAPSHOT_CAP + 1);
+  };
+  let res = await run();
+  // Same self-healing as findListings: a column or view a migration hasn't
+  // added yet is left out for five minutes instead of failing the page.
+  for (let i = 0; i < 3 && res.error; i++) {
+    const msg = res.error.message ?? "";
+    if (/driver_mode/.test(msg)) driverModeUntil = Date.now() + 5 * 60_000;
+    else if (/business_id/.test(msg)) businessIdUntil = Date.now() + 5 * 60_000;
+    else if (viewMissing(res.error) && !source().v1) markViewMissing();
+    else break;
+    res = await run();
+  }
+  if (res.error || !res.data || res.data.length > SNAPSHOT_CAP) return null;
+  return res.data as unknown as SnapRow[];
+});
+
+/** The same filters and order as the database query in findListings, applied to the snapshot. */
+function matchVehicles(rows: SnapRow[], query: ListingQuery): SnapRow[] {
+  const types = query.category && query.category.types.length ? new Set<string>(query.category.types) : null;
+  const district = query.district?.name.toLowerCase();
+  const max = query.maxDailyRate && query.maxDailyRate > 0 ? Math.floor(query.maxDailyRate) : null;
+  const words = searchWords(query.q);
+  const has = (v: string | null, w: string) => !!v && v.toLowerCase().includes(w);
+  const biz = query.business;
+  const hits = rows.filter(
+    (r) =>
+      (!types || (r.type !== null && types.has(r.type))) &&
+      (!district || (r.district ?? "").toLowerCase() === district) &&
+      (!query.withDriver || r.with_driver === true) &&
+      (!biz || (!!r.business_id && r.business_id === biz.id) || (!!biz.ownerId && r.seller_id === biz.ownerId)) &&
+      (max === null || (r.daily_rate !== null && r.daily_rate <= max)) &&
+      (!words.length || words.some((w) => has(r.make, w) || has(r.model, w) || has(r.type, w))),
+  );
+  return query.sort === "latest" ? hits.sort(byNewest) : hits.sort((a, b) => liveRank(b) - liveRank(a) || byNewest(a, b));
+}
+
+/**
+ * Which business page a vehicle ad is attached to: the id, null for none, or
+ * undefined when the snapshot can't say (then the caller asks the database).
+ */
+export async function vehicleBusinessId(id: string): Promise<string | null | undefined> {
+  const row = (await getVehicleSnapshot())?.find((r) => r.id === id);
+  return row && row.business_id !== undefined ? row.business_id : undefined;
+}
+
 export async function findListings(
   query: ListingQuery,
 ): Promise<{ items: Listing[]; total: number }> {
@@ -213,6 +280,15 @@ export async function findListings(
   const supabase = createPublicClient();
   const limit = Math.min(Math.max(query.limit ?? 24, 1), 60);
   const offset = Math.max(query.offset ?? 0, 0);
+
+  const snapshot = await getVehicleSnapshot();
+  // A business filter needs business_id; without it, ask the database.
+  if (snapshot && !(query.business && snapshot.some((r) => r.business_id === undefined))) {
+    const hits = matchVehicles(snapshot, query);
+    // Past the last page: no results (as the database query answers it).
+    if (offset > 0 && offset >= hits.length) return { items: [], total: 0 };
+    return { items: hits.slice(offset, offset + limit).map(toListing), total: hits.length };
+  }
 
   const run = () => {
     const src = source();
@@ -281,6 +357,11 @@ export async function findListings(
 
 /** One listing by id; cached per request so metadata and page share the query. */
 export const getListing = cache(async (id: string): Promise<Listing | null> => {
+  // From the snapshot when it's there; a brand-new ad the snapshot hasn't
+  // caught yet (or an old link to a removed one) is checked in the database.
+  const hit = (await getVehicleSnapshot())?.find((r) => r.id === id);
+  if (hit) return toListing(hit);
+
   const supabase = createPublicClient();
   const run = () => {
     const src = source();
@@ -306,6 +387,28 @@ export type OwnerContact = {
   verified: boolean;
 };
 
+type OwnerRow = { id: string; full_name: string | null; phone: string | null; phoneWhatsapp: string | null; phone_verified: boolean | null };
+const OWNER_COLUMNS = "id, full_name, phone, phoneWhatsapp, phone_verified";
+/** Most owners read in one query (their ids go in the URL). */
+const OWNER_CAP = 150;
+
+/**
+ * Contact details of everyone with an active ad, in one cached read: ad pages
+ * used to look their owner up one query each.
+ */
+const getOwnerDirectory = cache(async (): Promise<Map<string, OwnerRow> | null> => {
+  const [vehicles, items] = await Promise.all([getVehicleSnapshot(), getItemSnapshot()]);
+  if (!vehicles || !items) return null;
+  const ids = [...new Set([...vehicles.map((r) => r.seller_id), ...items.map((r) => r.owner_id)])]
+    .filter((id): id is string => !!id && /^[0-9a-f-]{36}$/i.test(id))
+    .sort();
+  if (!ids.length) return new Map();
+  if (ids.length > OWNER_CAP) return null;
+  const { data, error } = await createPublicClient().from("profiles").select(OWNER_COLUMNS).in("id", ids);
+  if (error || !data) return null;
+  return new Map((data as OwnerRow[]).map((p) => [p.id, p]));
+});
+
 export const getOwnerContact = cache(async (l: Listing): Promise<OwnerContact> => {
   if (!l.sellerId) {
     return {
@@ -315,12 +418,14 @@ export const getOwnerContact = cache(async (l: Listing): Promise<OwnerContact> =
       verified: false,
     };
   }
-  const supabase = createPublicClient();
-  const { data } = await supabase
-    .from("profiles")
-    .select("full_name, phone, phoneWhatsapp, phone_verified")
-    .eq("id", l.sellerId)
-    .maybeSingle();
+  let data: Omit<OwnerRow, "id"> | null | undefined = (await getOwnerDirectory())?.get(l.sellerId);
+  if (!data) {
+    ({ data } = await createPublicClient()
+      .from("profiles")
+      .select("full_name, phone, phoneWhatsapp, phone_verified")
+      .eq("id", l.sellerId)
+      .maybeSingle());
+  }
   return {
     name: data?.full_name || "Owner",
     phone: data?.phone || null,
@@ -354,6 +459,16 @@ type StatRow = { kind: "vehicle" | "item"; key: string; section: string | null; 
  * price only) and counting here.
  */
 async function loadStats(): Promise<StatRow[]> {
+  // Counted from the snapshots (the listing_stats view totals the same two
+  // views), so the counts cost no read of their own.
+  const [vehicleRows, itemRows] = await Promise.all([getVehicleSnapshot(), getItemSnapshot()]);
+  if (vehicleRows && itemRows) {
+    return [
+      ...vehicleRows.map((r) => ({ kind: "vehicle" as const, key: r.type ?? "", section: null, district: r.district, n: 1, min_rate: r.daily_rate })),
+      ...itemRows.map((r) => ({ kind: "item" as const, key: r.type_slug, section: r.section, district: r.district, n: 1, min_rate: r.price_daily })),
+    ];
+  }
+
   const supabase = createPublicClient();
   const view = await supabase.from("listing_stats").select("kind, key, section, district, n, min_rate").limit(20000);
   if (!view.error && view.data) return view.data as StatRow[];

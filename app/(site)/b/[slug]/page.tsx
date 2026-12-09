@@ -11,7 +11,7 @@ import { findListings, toWhatsAppNumber, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { absoluteUrl, itemListJsonLd } from "@/utils/seo";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 export const dynamicParams = true;
 export async function generateStaticParams() {
   return [];

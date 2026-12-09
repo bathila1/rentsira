@@ -15,7 +15,7 @@ import { countFor, getInventory, minRateFor, sectionCount } from "@/lib/listings
 import { ogImage } from "@/lib/og";
 import { pageDescription, pageTitle, sectionDescription, sectionTitle } from "@/lib/content";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 // Anything that is not a known page is checked against the alias resolver.
 export const dynamicParams = true;
 

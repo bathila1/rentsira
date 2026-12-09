@@ -14,7 +14,7 @@ import { countFor, getInventory, minRateFor } from "@/lib/listings";
 import { ogImage } from "@/lib/og";
 import { pageDescription, pageTitle } from "@/lib/content";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 export const dynamicParams = true;
 
 /** Prerender only the category × city pages that have listings. */
