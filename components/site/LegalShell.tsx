@@ -11,11 +11,11 @@ export const LEGAL_UPDATED = "9 December 2026";
 export const BUSINESS = {
   tradingName: "renta.lk",
   /** Registered business name, exactly as on the business registration (or the owner's full name for a sole proprietor). */
-  legalName: null as string | null,
-  /** Business registration number, if registered. */
-  registrationNo: null as string | null,
-  /** Postal address of the business. */
-  address: null as string | null,
+  legalName: "Bathi Solutions" as string | null,
+  /** Business registration number (Business Names Statute, North Western Province; registered 22 Sep 2026). */
+  registrationNo: "42/2724 (North Western Province)" as string | null,
+  /** Postal address of the business, as on the registration certificate. */
+  address: "19/3, Ilukpitiya Waththa Road, Aswedduma, Kurunegala, Sri Lanka" as string | null,
   email: settingsData.supportMail,
   phone: settingsData.phone1,
   phoneHref: settingsData.SupportWhatsappNumber,
