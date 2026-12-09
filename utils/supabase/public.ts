@@ -9,7 +9,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  * the anon key with no cookies and can be prerendered and revalidated.
  *
  * Every read also goes through Next's shared Data Cache (tag "public-data",
- * one hour): hundreds of pages — and every crawler visiting them — share one
+ * six hours): hundreds of pages — and every crawler visiting them — share one
  * database read per query instead of each running its own. That is what keeps
  * the database's disk IO low. Owner and admin writes call
  * refreshPublicData() so new or changed ads still appear immediately.
@@ -17,7 +17,9 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  * Only use this for data that is safe for anyone to read.
  */
 export const PUBLIC_DATA_TAG = "public-data";
-const CACHE_SECONDS = 3600;
+// 6 h: changes already refresh through the tag; the timer only covers things
+// like a bump running out.
+const CACHE_SECONDS = 21600;
 
 const cachedFetch: typeof fetch = (input, init) => {
   const method = (init?.method ?? "GET").toUpperCase();

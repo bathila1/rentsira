@@ -266,6 +266,11 @@ export async function findListings(
     ({ data, count, error } = await run());
   }
 
+  // A page number past the end of the results (an old "page 3" link): just
+  // no results, not a fault.
+  if (error && (error.code === "PGRST103" || /range not satisfiable/i.test(error.message))) {
+    return { items: [], total: 0 };
+  }
   if (error) {
     console.error("findListings failed:", error.message);
     reportProblem(`Listings couldn’t load: ${error.message}`, "data");

@@ -5,7 +5,7 @@ import { listingCard, photoDataUri } from "@/lib/og";
 
 // Share image for one ad, built only from the ad's own data (never from the
 // query string), so nobody can make renta.lk render arbitrary text.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
