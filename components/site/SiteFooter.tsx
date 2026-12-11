@@ -67,7 +67,7 @@ export default function SiteFooter() {
         <FooterCol title="renta.lk">
           <FooterLink href="/get-started">Post a free ad</FooterLink>
           <FooterLink href="/dashboard">Your ads</FooterLink>
-          <FooterLink href="/contact">Advertise with us</FooterLink>
+          <FooterLink href="/contact?topic=advertising">Advertise with us</FooterLink>
           <FooterLink href="/contact">Contact</FooterLink>
           <FooterLink href="/terms">Terms &amp; conditions</FooterLink>
           <FooterLink href="/privacy-policy">Privacy policy</FooterLink>

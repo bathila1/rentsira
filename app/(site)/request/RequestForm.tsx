@@ -176,7 +176,7 @@ export default function RequestForm({
               label="Driver"
               value={f.with_driver ? "driver" : "self"}
               onChange={(v) => set("with_driver", v === "driver")}
-              options={[{ value: "self", label: "Self-drive" }, { value: "driver", label: "With driver" }]}
+              options={[{ value: "self", label: "Without driver" }, { value: "driver", label: "With driver" }]}
             />
           </div>
 

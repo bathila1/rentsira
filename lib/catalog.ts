@@ -36,7 +36,7 @@ const VEHICLE_CATEGORIES: readonly VehicleCategory[] = [
     noun: "Car",
     plural: "Cars",
     types: ["Car"],
-    tagline: "Sedans, hatchbacks and hybrids — self-drive or with a driver.",
+    tagline: "Sedans, hatchbacks and hybrids — with or without a driver.",
     synonyms: ["carrent", "carforrent", "carsforrent", "rentcar", "rentacar", "carhire", "hirecar", "carrental", "carrentals", "cars", "car"],
     icon: "car",
     featured: true,

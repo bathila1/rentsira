@@ -66,7 +66,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
           l.delivery ? " Delivery available." : ""
         } Call or WhatsApp the owner directly — no booking fee.`
       : `Rent this ${l.title} in ${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}. ${
-          l.driverMode === "both" ? "Self-drive or with a driver." : l.withDriver ? "Available with a driver." : "Self-drive."
+          l.driverMode === "both" ? "With or without a driver." : l.withDriver ? "Available with a driver." : "Without a driver."
         }${l.seats ? ` ${l.seats} seats.` : ""}${l.fuel ? ` ${l.fuel}.` : ""} Call or WhatsApp the owner directly — no booking fee.`;
   // Generated 1200×630 JPEG of the ad's own photo + title + price: WhatsApp
   // and Facebook won't preview the raw WebP photos reliably.

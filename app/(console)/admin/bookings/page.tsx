@@ -23,7 +23,7 @@ export default async function AdminBookings() {
             <div className="flex flex-col gap-0.5 text-[14px]">
               <span className="text-[15px] font-semibold">{b.renter_name} · <a href={`tel:${b.renter_phone}`} className="text-accent-ink">{b.renter_phone}</a></span>
               <span className="text-ink-2">
-                {b.vehicle_type} · {b.pickup_district} · {b.pickup_date} · {b.with_driver ? "with driver" : "self-drive"}{b.seat_count ? ` · ${b.seat_count} seats` : ""}
+                {b.vehicle_type} · {b.pickup_district} · {b.pickup_date} · {b.with_driver ? "with driver" : "without driver"}{b.seat_count ? ` · ${b.seat_count} seats` : ""}
               </span>
               {b.notes && <span className="text-ink-2">“{b.notes}”</span>}
             </div>

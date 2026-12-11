@@ -139,7 +139,7 @@ export default function BusinessForm({ initial, admin }: { initial?: Partial<Sta
           </div>
         </Field>
         <Field label="Tagline (optional)" error={errors.tagline} className="sm:col-span-2">
-          <input {...bind("tagline")} placeholder="Self-drive and chauffeur cars across Colombo" maxLength={120} className="field" />
+          <input {...bind("tagline")} placeholder="Cars with or without a driver across Colombo" maxLength={120} className="field" />
         </Field>
         <Field label="About (optional)" error={errors.about} className="sm:col-span-2" hint="Who you are, what you rent, areas you deliver to, how long you’ve been renting.">
           <textarea {...bind("about")} rows={5} maxLength={2000} className="field h-auto py-3 leading-relaxed" />

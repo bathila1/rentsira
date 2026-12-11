@@ -94,11 +94,11 @@ export function buildFaqs(c: Category, d: District | null, minRate: number | nul
     },
     {
       q: `Can I rent a ${noun} with a driver in ${place}?`,
-      a: `Yes. Many owners offer their ${noun} with a driver, which is the usual choice for weddings, airport transfers and long trips. Each listing says whether it’s self-drive, with a driver, or both.`,
+      a: `Yes. Many owners offer their ${noun} with a driver, which is the usual choice for weddings, airport transfers and long trips. Each listing says whether it’s with a driver, without a driver, or both.`,
     },
     {
       q: `What documents do I need to rent a ${noun} in Sri Lanka?`,
-      a: "For self-drive you need a valid Sri Lankan driving licence — or, for visitors, an International Driving Permit with an AA Ceylon recognition permit — plus your NIC or passport. Most owners also take a refundable deposit at pickup.",
+      a: "To drive it yourself (without a driver) you need a valid Sri Lankan driving licence — or, for visitors, an International Driving Permit with an AA Ceylon recognition permit — plus your NIC or passport. Most owners also take a refundable deposit at pickup.",
     },
     {
       q: "Is there a booking fee?",

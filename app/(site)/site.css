@@ -398,3 +398,72 @@
     .wed-draw { animation: none !important; stroke-dashoffset: 0; }
   }
 }
+
+/* ============================================================
+   Boosted ads — paid placement looks premium: a gold gradient
+   edge with a warm glow and a solid gold badge. Featured (the
+   bigger product) glows stronger and gets a slow light sweep
+   across the photo. CSS only; the sweep moves transform alone
+   and stops with Reduce Motion.
+   ============================================================ */
+@keyframes boost-sweep { 0%, 72% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
+
+@layer components {
+  .boost-card {
+    border: 2px solid transparent;
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(135deg, #f7e7b4 0%, #d6a64e 38%, #f4d68c 62%, #b98a33 100%) border-box;
+    box-shadow: 0 0 0 3px rgb(240 200 110 / 0.18), 0 0 22px rgb(230 180 80 / 0.32), 0 12px 30px -10px rgb(201 150 55 / 0.55);
+  }
+  .boost-card.boost-featured {
+    background:
+      linear-gradient(180deg, #fffdf6, #fff6e2) padding-box,
+      linear-gradient(135deg, #fbecc0 0%, #d39d3f 35%, #f7dc93 60%, #b07f28 100%) border-box;
+    box-shadow: 0 0 0 4px rgb(244 210 130 / 0.35), 0 0 34px rgb(230 175 70 / 0.5), 0 14px 36px -8px rgb(190 140 45 / 0.6);
+  }
+  /* Home "Just listed" rows: whole row on phones, photo only on wider screens. */
+  @media (max-width: 639.98px) {
+    .boost-row {
+      border: 1.5px solid transparent;
+      background:
+        linear-gradient(var(--surface), var(--surface)) padding-box,
+        linear-gradient(135deg, #f7e7b4 0%, #d6a64e 38%, #f4d68c 62%, #b98a33 100%) border-box;
+      box-shadow: 0 0 0 3px rgb(240 200 110 / 0.18), 0 0 20px rgb(230 180 80 / 0.32);
+    }
+    .boost-row.boost-featured {
+      background:
+        linear-gradient(180deg, #fffdf6, #fff6e2) padding-box,
+        linear-gradient(135deg, #fbecc0 0%, #d39d3f 35%, #f7dc93 60%, #b07f28 100%) border-box;
+      box-shadow: 0 0 0 4px rgb(244 210 130 / 0.35), 0 0 30px rgb(230 175 70 / 0.48);
+    }
+  }
+  @media (min-width: 640px) {
+    .boost-photo { box-shadow: 0 0 0 2px #e2b860, 0 0 24px rgb(230 180 80 / 0.5); }
+    .boost-photo.boost-shine { box-shadow: 0 0 0 3px #e7bd62, 0 0 34px rgb(230 175 70 / 0.65); }
+  }
+  .boost-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fbecc0 0%, #e7bd62 55%, #c99637 100%);
+    color: #3a2905;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    box-shadow: 0 2px 10px rgb(120 84 18 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+  .boost-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.38), transparent);
+    animation: boost-sweep 6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .boost-shine::after { animation: none; display: none; }
+  }
+}

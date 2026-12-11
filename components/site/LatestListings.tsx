@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "./Icon";
+import CardContact from "./CardContact";
+import BoostBadge from "./BoostBadge";
 import { findListings, formatRs, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 
@@ -70,34 +72,52 @@ function LatestCard({ listing: l, label }: { listing: Listing; label: string | n
   const price = l.dailyRate ?? l.eventRate ?? null;
   const unit = l.dailyRate ? "day" : l.eventRate ? "event" : null;
   return (
-    <Link
-      href={l.url}
-      className="group flex gap-3 rounded-[18px] bg-surface p-2 shadow-[var(--shadow-card)] transition active:scale-[0.99] sm:flex-col sm:gap-2.5 sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none sm:active:scale-100"
-    >
-      <div className="relative aspect-[4/3] w-[120px] shrink-0 overflow-hidden rounded-[14px] bg-sunken sm:w-auto sm:rounded-[20px]">
-        <Image
-          src={l.images[0]}
-          alt={`${l.title} for rent in ${l.districtName}`}
-          fill
-          loading="lazy"
-          sizes="(min-width: 1024px) 240px, (min-width: 640px) 30vw, 120px"
-          className="object-cover transition duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]"
-        />
-        {label && (
-          <span className="glass absolute top-2.5 left-2.5 hidden rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-ink sm:inline">
-            {label}
-          </span>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5 pr-1 sm:px-1 sm:py-0">
-        <h3 className="line-clamp-2 text-[15.5px] leading-snug font-semibold tracking-[-0.015em] text-ink sm:order-2 sm:truncate sm:text-[16px]">{l.title}</h3>
-        <span className="truncate text-[12.5px] font-medium text-ink-2 sm:order-1 sm:text-[12px]">{l.category.noun} · {l.districtName}</span>
-        <p className="mt-auto text-[15px] font-semibold tracking-[-0.01em] text-accent-ink sm:order-3 sm:mt-0 sm:text-ink">
-          {formatRs(price)}
-          {unit && <span className="text-[13px] font-normal text-ink-2"> / {unit}</span>}
-        </p>
-        {label && <span className="text-[12px] text-ink-2 sm:hidden">{label}</span>}
-      </div>
-    </Link>
+    <div className="relative">
+      <Link
+        href={l.url}
+        className={`group flex gap-3 rounded-[18px] bg-surface p-2 transition active:scale-[0.99] sm:flex-col sm:gap-2.5 sm:rounded-none sm:bg-transparent sm:p-0 sm:active:scale-100 ${
+          l.boosted ? `boost-row ${l.featured ? "boost-featured" : ""}` : "shadow-[var(--shadow-card)] sm:shadow-none"
+        }`}
+      >
+        <div
+          className={`relative aspect-[4/3] w-[120px] shrink-0 overflow-hidden rounded-[14px] bg-sunken sm:w-auto sm:rounded-[20px] ${
+            l.boosted ? "boost-photo" : ""
+          } ${l.featured ? "boost-shine" : ""}`}
+        >
+          <Image
+            src={l.images[0]}
+            alt={`${l.title} for rent in ${l.districtName}`}
+            fill
+            loading="lazy"
+            sizes="(min-width: 1024px) 240px, (min-width: 640px) 30vw, 120px"
+            className="object-cover transition duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]"
+          />
+          {l.boosted ? (
+            <BoostBadge featured={l.featured} small className="top-1.5 left-1.5 sm:top-2.5 sm:left-2.5" />
+          ) : (
+            label && (
+              <span className="glass absolute top-2.5 left-2.5 hidden rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-ink sm:inline">
+                {label}
+              </span>
+            )
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5 pr-11 sm:px-1 sm:py-0">
+          <h3 className="line-clamp-2 text-[15.5px] leading-snug font-semibold tracking-[-0.015em] text-ink sm:order-2 sm:truncate sm:text-[16px]">{l.title}</h3>
+          <span className="truncate text-[12.5px] font-medium text-ink-2 sm:order-1 sm:text-[12px]">{l.category.noun} · {l.districtName}</span>
+          <p className="mt-auto text-[15px] font-semibold tracking-[-0.01em] text-accent-ink sm:order-3 sm:mt-0 sm:text-ink">
+            {formatRs(price)}
+            {unit && <span className="text-[13px] font-normal text-ink-2"> / {unit}</span>}
+          </p>
+          {label && <span className="text-[12px] text-ink-2 sm:hidden">{label}</span>}
+        </div>
+      </Link>
+      {/* Outside the link. Phones: stacked on the row's right edge; wider: a row under the price. */}
+      <CardContact
+        listing={l}
+        variant="icons"
+        className="absolute top-1/2 right-2 -translate-y-1/2 flex-col sm:static sm:mt-2.5 sm:translate-y-0 sm:flex-row sm:px-1"
+      />
+    </div>
   );
 }

@@ -176,11 +176,11 @@ export type DriverMode = "self" | "driver" | "both";
 export function toDriverMode(mode: string | null | undefined, withDriver: boolean | null | undefined): DriverMode {
   return mode === "both" || mode === "driver" || mode === "self" ? mode : withDriver ? "driver" : "self";
 }
-/** "Self-drive", "With driver" or "Self-drive or with driver". */
+/** "Without driver", "With driver" or "With or without driver". */
 export function driverLabel(mode: DriverMode, chauffeur = false) {
-  if (mode === "both") return chauffeur ? "With or without chauffeur" : "Self-drive or with driver";
+  if (mode === "both") return chauffeur ? "With or without chauffeur" : "With or without driver";
   if (mode === "driver") return chauffeur ? "With chauffeur" : "With driver";
-  return "Self-drive";
+  return "Without driver";
 }
 
 

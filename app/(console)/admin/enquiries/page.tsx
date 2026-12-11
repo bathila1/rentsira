@@ -27,7 +27,7 @@ export default async function AdminEnquiries() {
                   {!e.owner_id && <span className="ml-2 rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">GENERAL</span>}
                 </span>
                 <span className="text-ink-2">
-                  {e.ref_code} · {String(p.vehicle ?? p.category ?? "")} · {String(p.pickup_date)} → {String(p.return_date)} · {String(p.district)} · {p.with_driver ? "with driver" : "self-drive"} · {String(p.purpose)}
+                  {e.ref_code} · {String(p.vehicle ?? p.category ?? "")} · {String(p.pickup_date)} → {String(p.return_date)} · {String(p.district)} · {p.with_driver ? "with driver" : "without driver"} · {String(p.purpose)}
                 </span>
                 {p.notes && <span className="text-ink-2">“{String(p.notes)}”</span>}
               </div>

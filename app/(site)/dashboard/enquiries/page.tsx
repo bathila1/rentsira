@@ -57,7 +57,7 @@ export default async function EnquiriesPage() {
         const rows: [string, string | undefined][] = [
           ["Dates", `${p.pickup_date}${p.pickup_time ? ` ${p.pickup_time}` : ""} → ${p.return_date}${p.return_time ? ` ${p.return_time}` : ""}`],
           ["Pickup", [p.pickup_location, p.district].filter(Boolean).join(", ")],
-          ["Driver", p.with_driver ? "With driver" : "Self-drive"],
+          ["Driver", p.with_driver ? "With driver" : "Without driver"],
           ["Passengers", p.passengers ? String(p.passengers) : undefined],
           ["Purpose", p.purpose],
           ...(p.purpose === "Wedding" ? ([["Wedding", `${p.wedding_hours ?? "?"} hours${p.decoration ? " · decoration wanted" : ""}`]] as [string, string][]) : []),

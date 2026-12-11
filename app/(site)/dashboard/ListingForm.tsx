@@ -280,7 +280,7 @@ export default function ListingForm({
               value={f.driver_mode ?? (f.with_driver ? "driver" : "self")}
               onChange={(v) => setF((p) => ({ ...p, driver_mode: v, with_driver: v !== "self" }))}
               options={[
-                { value: "self", label: "Self-drive" },
+                { value: "self", label: "Without driver" },
                 { value: "driver", label: wedding ? "Chauffeur" : "With driver" },
                 { value: "both", label: "Both" },
               ]}

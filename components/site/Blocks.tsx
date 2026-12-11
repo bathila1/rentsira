@@ -11,7 +11,7 @@ export function AdSlot({ placement, tone = "default" }: { placement: string; ton
     <aside aria-label="Sponsored" data-ad-slot={placement} className="flex flex-col gap-2">
       <span className="text-[11px] font-semibold tracking-[0.08em] text-ink-2 uppercase">Sponsored</span>
       <Link
-        href="/contact"
+        href="/contact?topic=advertising"
         className={`flex h-28 flex-col items-center justify-center gap-1 rounded-[22px] border border-dashed px-6 text-center transition hover:border-accent ${
           tone === "wedding" ? "border-[#d8ccb4] bg-ivory" : "border-line-strong bg-surface"
         }`}

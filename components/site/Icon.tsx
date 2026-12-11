@@ -67,6 +67,9 @@ const PATHS: Record<string, string> = {
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
   bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z",
   truck: "M2 17V6h12v11M14 9h4l4 4v4M2 17h20M6 17a2 2 0 1 0 4 0M16 17a2 2 0 1 0 4 0",
+  crown: "M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 19h14",
+  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
 };
 
 export default function Icon({
