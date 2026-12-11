@@ -136,6 +136,27 @@ export default function TermsPage() {
         breaks these terms or the law.
       </p>
 
+      <h3>7.1 Ratings and reviews</h3>
+      <p>
+        If you’re signed in with a verified mobile number you can rate an ad
+        and leave a short review. Reviews must be honest and about your own
+        experience with that ad. Don’t include abuse, threats, false
+        statements of fact, other people’s personal details, phone numbers or
+        links. You can post one review per ad and edit or delete it at any time.
+      </p>
+      <p>
+        The ad’s owner may post one public reply. renta.lk doesn’t check
+        whether a rental took place and isn’t responsible for what reviewers
+        or owners write, but we may hide or remove a review that breaks these
+        terms or the law, and we act promptly on complaints, including under
+        the Online Safety Act, No. 9 of 2024. To complain about a review, tap
+        “Report” on it or contact us.
+      </p>
+      <p>
+        By posting a review you allow renta.lk to show it on the site and in
+        search results (for example, star ratings in Google).
+      </p>
+
       <h2>8. Acceptable use</h2>
       <p>You must not:</p>
       <ul>

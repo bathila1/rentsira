@@ -179,7 +179,7 @@ export function listingJsonLd(l: {
   fuel: string | null;
   seats: number | null;
   category: { noun: string; slug?: string };
-}): JsonLd {
+}, rating?: { count: number; average: number; reviews: { reviewer_name: string; rating: number; comment: string | null; created_at: string }[] }): JsonLd {
   const url = absoluteUrl(l.url);
   // Wedding cars are priced per package, not per day.
   const unit = l.category.slug === "wedding-car-rent" ? { unitText: "package" } : { unitCode: "DAY" };
@@ -213,6 +213,19 @@ export function listingJsonLd(l: {
           },
         }
       : undefined,
+    // Star ratings in Google: only once the ad has at least one review.
+    ...(rating && rating.count > 0
+      ? {
+          aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average, reviewCount: rating.count, bestRating: 5, worstRating: 1 },
+          review: rating.reviews.slice(0, 5).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.reviewer_name },
+            reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+            reviewBody: r.comment ?? undefined,
+            datePublished: r.created_at.slice(0, 10),
+          })),
+        }
+      : {}),
   };
 }
 

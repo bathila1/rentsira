@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { settingsData } from "@/settings";
 
-export const LEGAL_UPDATED = "9 December 2026";
+export const LEGAL_UPDATED = "11 December 2026";
 
 /**
  * Who runs renta.lk — shown on Terms, Privacy and Refund (PayHere's partner

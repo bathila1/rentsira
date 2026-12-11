@@ -35,6 +35,11 @@ export default function PrivacyPolicyPage() {
       <ul>
         <li>Your name and mobile number (checked with a one-time code), the ad you’re asking about, and the dates, place and note you enter.</li>
       </ul>
+      <h3>When you rate or review an ad</h3>
+      <ul>
+        <li>Your star rating, your comment (if any), the ad, the date and your account ID. Your name is shown as your first name and last initial (for example “Nimal P.”). Your phone number is never shown.</li>
+        <li>If you report a review: the reason, and your account ID — or, if you aren’t signed in, a scrambled (hashed) form of your IP address.</li>
+      </ul>
       <h3>When you pay for a service</h3>
       <ul>
         <li>The order: service, ad, amount, date and order number.</li>
@@ -82,6 +87,10 @@ export default function PrivacyPolicyPage() {
         them — and any business page you publish are public, because that’s
         how renters reach you. Nothing else on your account is shown publicly.
       </p>
+      <p>
+        Reviews are public too: the rating, the comment and the reviewer’s
+        first name and last initial, plus any reply from the ad’s owner.
+      </p>
 
       <h2>5. Who we share it with</h2>
       <ul>
@@ -117,6 +126,7 @@ export default function PrivacyPolicyPage() {
       <ul>
         <li><strong>Account, ads and business pages:</strong> while your account is open. When you ask us to close it, we delete or anonymise them within 30 days.</li>
         <li><strong>Requests to owners:</strong> while the owner’s account is open, so both sides can refer back to them. You can ask us to delete yours at any time.</li>
+        <li><strong>Reviews and reports:</strong> until you delete the review or your account is closed. Reports are deleted with the review.</li>
         <li><strong>Payment records:</strong> for as long as Sri Lankan tax and accounting law requires.</li>
         <li><strong>Searches:</strong> 6 months.</li>
         <li><strong>One-time codes:</strong> stored only in scrambled form, and they expire after 10 minutes.</li>

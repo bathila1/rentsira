@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test lib/serp.test.mjs"
+    "test": "node --test lib/serp.test.mjs lib/review-rules.test.mjs lib/json-ld.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.9.0",

@@ -1,3 +1,4 @@
+import { jsonLdHtml } from "@/lib/json-ld";
 /**
  * Renders JSON-LD structured data — one <script> per object, so every block
  * carries its own "@context" (some in-app browsers' scripts read only that
@@ -15,7 +16,7 @@ export default function JsonLd({ data }: { data: unknown }) {
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(block).replace(/</g, "\u003c") }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(block) }}
         />
       ))}
     </>

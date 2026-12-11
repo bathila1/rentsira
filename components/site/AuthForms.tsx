@@ -157,7 +157,7 @@ function EmailLoginForm() {
  * password. "register" also asks for a name up front; "login" asks for it
  * only if the number turns out to be new.
  */
-function PhoneAuthForm({ mode }: { mode: "login" | "register" }) {
+function PhoneAuthForm({ mode, onSignedIn }: { mode: "login" | "register"; onSignedIn?: () => void }) {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
   const [name, setName] = useState("");
@@ -204,6 +204,11 @@ function PhoneAuthForm({ mode }: { mode: "login" | "register" }) {
     setBusy(true);
     const r = await verifySignInCode({ phone: sentTo, code: value, name: withName });
     if (r.ok) {
+      if (onSignedIn) {
+        setBusy(false);
+        onSignedIn();
+        return;
+      }
       router.replace(next);
       router.refresh();
       return; // stays busy while the next page loads
@@ -348,6 +353,11 @@ export function RegisterForm() {
       <SwitchAccount to="login" next={next} />
     </div>
   );
+}
+
+/** Phone sign-in inside another flow (e.g. the review sheet): no page change. */
+export function PhoneSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  return <PhoneAuthForm mode="login" onSignedIn={onSignedIn} />;
 }
 
 /**

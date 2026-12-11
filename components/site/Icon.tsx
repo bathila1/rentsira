@@ -70,6 +70,7 @@ const PATHS: Record<string, string> = {
   crown: "M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 19h14",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
   mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  star: "M12 2.8l2.83 5.73 6.32.92-4.58 4.46 1.08 6.3L12 17.24l-5.65 2.97 1.08-6.3L2.85 9.45l6.32-.92z",
 };
 
 export default function Icon({

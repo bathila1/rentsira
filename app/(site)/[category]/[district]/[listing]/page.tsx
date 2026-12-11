@@ -28,6 +28,8 @@ import { RingsMark } from "@/components/site/wedding/Art";
 import WeddingCard from "@/components/site/wedding/WeddingCard";
 import Image from "next/image";
 import { getBusinessForListing } from "@/lib/business";
+import Reviews from "@/components/site/reviews/Reviews";
+import { getReviewsFor } from "@/lib/reviews";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -99,10 +101,11 @@ export default async function ListingRoute({ params }: Params) {
   // Wedding cars keep the gold "Wedding Collection" look from their landing page.
   const wedding = l.category.slug === "wedding-car-rent";
   const find = isItem ? findItems : findListings;
-  const [owner, similar, business] = await Promise.all([
+  const [owner, similar, business, reviews] = await Promise.all([
     getOwnerContact(l),
     l.district ? find({ category: l.category, district: l.district, limit: 5 }) : find({ category: l.category, limit: 5 }),
     getBusinessForListing(l).catch(() => null),
+    getReviewsFor(l.kind, l.id),
   ]);
   const section = getSection(l.category.section);
   const more = similar.items.filter((x) => x.id !== l.id).slice(0, 4);
@@ -314,6 +317,8 @@ export default async function ListingRoute({ params }: Params) {
           </aside>
         </div>
 
+        <Reviews kind={l.kind} id={l.id} title={l.title} initial={reviews.reviews} />
+
         {more.length > 0 && (
           <section className="mt-16">
             <h2 className={wedding ? "wed-title" : "title-2"}>
@@ -352,7 +357,7 @@ export default async function ListingRoute({ params }: Params) {
         </div>
       </div>
 
-      <JsonLd data={[listingJsonLd(l), breadcrumbJsonLd(trail)]} />
+      <JsonLd data={[listingJsonLd(l, reviews), breadcrumbJsonLd(trail)]} />
     </div>
   );
 }

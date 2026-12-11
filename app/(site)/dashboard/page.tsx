@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import { requireUser } from "@/lib/server/auth";
-import { createUserClient } from "@/lib/server/supabase";
+import { createServiceClient, createUserClient } from "@/lib/server/supabase";
 import { getAllOwnerAds, isLive } from "@/lib/server/owner";
 import ListingRow from "./ListingRow";
 
@@ -19,6 +19,13 @@ export default async function DashboardHome() {
       .limit(3),
     // Errors (table not created yet) simply hide the card's status.
     supabase.from("businesses").select("slug, name, status").eq("owner_id", user.id).maybeSingle(),
+  ]);
+
+  // Reviews live behind the service role (the public never reads reviewer ids).
+  const rdb = createServiceClient();
+  const [{ count: reviewTotal }, { count: reviewNew }] = await Promise.all([
+    rdb.from("reviews").select("id", { count: "exact", head: true }).eq("owner_id", user.id),
+    rdb.from("reviews").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("owner_seen", false),
   ]);
 
   const live = listings.filter((l) => l.status === "active").length;
@@ -44,6 +51,22 @@ export default async function DashboardHome() {
         </span>
         <Icon name="chevronRight" size={18} stroke={2.2} className="shrink-0 text-ink-2 transition group-hover:translate-x-0.5" />
       </Link>
+
+      {(reviewTotal ?? 0) > 0 && (
+        <Link href="/dashboard/reviews" className="card group flex items-center gap-4 p-4 transition hover:-translate-y-0.5 sm:p-5">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#fff6e0] text-[#c98a0b]">
+            <Icon name="star" size={24} stroke={1.8} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[16px] font-semibold">Reviews</span>
+            <span className="truncate text-[13.5px] text-ink-2">
+              {(reviewNew ?? 0) > 0 ? `${reviewNew} new` : `${reviewTotal} in total`} · Reply to customers
+            </span>
+          </span>
+          {(reviewNew ?? 0) > 0 && <span className="rounded-full bg-accent px-2.5 py-1 text-[12px] font-semibold text-white">{reviewNew}</span>}
+          <Icon name="chevronRight" size={18} stroke={2.2} className="shrink-0 text-ink-2 transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
 
       {(enquiries?.length ?? 0) > 0 && (
         <section className="flex flex-col gap-3">
