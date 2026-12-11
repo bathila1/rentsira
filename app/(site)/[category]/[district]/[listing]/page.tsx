@@ -21,6 +21,7 @@ import {
 } from "@/lib/listings";
 import { absoluteUrl, breadcrumbJsonLd, listingJsonLd } from "@/utils/seo";
 import { ogImage } from "@/lib/og";
+import { adDescription, adTitle } from "@/lib/serp";
 import { settingsData } from "@/settings";
 import { WEDDING } from "@/components/site/wedding/font";
 import { RingsMark } from "@/components/site/wedding/Art";
@@ -59,15 +60,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { listing: l } = await load(params);
   if (!l) return { title: "Listing not found", robots: { index: false } };
 
-  const title = `${l.title} for Rent in ${l.districtName}${l.dailyRate ? ` — ${formatRs(l.dailyRate)}/day` : ""}`;
-  const description =
-    l.kind === "item"
-      ? `${l.category.noun} for rent in ${l.town ? `${l.town}, ` : ""}${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}.${
-          l.delivery ? " Delivery available." : ""
-        } Call or WhatsApp the owner directly — no booking fee.`
-      : `Rent this ${l.title} in ${l.districtName}${l.dailyRate ? ` from ${formatRs(l.dailyRate)} per day` : ""}. ${
-          l.driverMode === "both" ? "With or without a driver." : l.withDriver ? "Available with a driver." : "Without a driver."
-        }${l.seats ? ` ${l.seats} seats.` : ""}${l.fuel ? ` ${l.fuel}.` : ""} Call or WhatsApp the owner directly — no booking fee.`;
+  // Google result: short title + fact line (price and place first). See lib/serp.ts.
+  const wedding = l.category.slug === "wedding-car-rent";
+  const title = adTitle({ title: l.title, district: l.districtName, price: l.dailyRate, wedding });
+  const description = adDescription({
+    kind: l.kind,
+    wedding,
+    price: l.dailyRate,
+    town: l.town,
+    district: l.districtName,
+    driver: l.kind === "vehicle" ? driverLabel(l.driverMode, wedding) : null,
+    seats: l.seats,
+    fuel: l.fuel,
+    noun: l.category.noun,
+    delivery: l.delivery,
+  });
   // Generated 1200×630 JPEG of the ad's own photo + title + price: WhatsApp
   // and Facebook won't preview the raw WebP photos reliably.
   const images = ogImage(`/og/l/${l.id}`, `${l.title} for rent in ${l.districtName}`);

@@ -5,7 +5,7 @@ import LegalShell, { BUSINESS, ContactBlock, operatorName } from "@/components/s
 export const metadata: Metadata = {
   title: "Privacy Policy — renta.lk",
   description:
-    "What personal data renta.lk collects, why, who it is shared with, how long it is kept, and your rights under Sri Lanka’s Personal Data Protection Act, No. 9 of 2022.",
+    "What data renta.lk collects · Why · Who sees it · How long it’s kept · Your rights under Sri Lanka’s Personal Data Protection Act.",
   alternates: { canonical: "/privacy-policy" },
 };
 

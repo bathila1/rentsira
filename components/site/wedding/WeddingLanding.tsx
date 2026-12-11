@@ -8,7 +8,8 @@ import JsonLd from "@/components/JsonLd";
 import { AdSlot, Breadcrumbs, Faq } from "../Blocks";
 import { cityPath, getSection, type Category, type District } from "@/lib/catalog";
 import { districtsWithListings, findListings, getInventory, minRateFor } from "@/lib/listings";
-import { buildFaqs, pageIntro } from "@/lib/content";
+import { buildFaqs, glanceFacts, rentSteps } from "@/lib/content";
+import Glance from "../Glance";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "@/utils/seo";
 import { WEDDING } from "./font";
 import { RingsMark } from "./Art";
@@ -251,8 +252,11 @@ export default async function WeddingLanding({ category, district }: { category:
       <section className="wrap mt-16 grid gap-10 lg:grid-cols-[1fr_1.2fr]">
         <div className="wed-reveal flex flex-col gap-4">
           <p className="wed-eyebrow">Good to know</p>
-          <h2 className="wed-title">Wedding car hire in {place}</h2>
-          <p className="text-[16px] leading-relaxed text-ink-2">{pageIntro(category, district)}</p>
+          <Glance
+            titleClass="wed-title"
+            facts={glanceFacts(category, district, total, minRate, districtsWithListings(inventory, category).length)}
+            steps={rentSteps(category)}
+          />
         </div>
         <div className="wed-reveal">
           <Faq items={faqs} />

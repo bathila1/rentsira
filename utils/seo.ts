@@ -178,9 +178,11 @@ export function listingJsonLd(l: {
   images: string[];
   fuel: string | null;
   seats: number | null;
-  category: { noun: string };
+  category: { noun: string; slug?: string };
 }): JsonLd {
   const url = absoluteUrl(l.url);
+  // Wedding cars are priced per package, not per day.
+  const unit = l.category.slug === "wedding-car-rent" ? { unitText: "package" } : { unitCode: "DAY" };
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -207,7 +209,7 @@ export function listingJsonLd(l: {
             "@type": "UnitPriceSpecification",
             price: l.dailyRate,
             priceCurrency: "LKR",
-            unitCode: "DAY",
+            ...unit,
           },
         }
       : undefined,

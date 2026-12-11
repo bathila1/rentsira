@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const inv = await getInventory();
   const count = countFor(inv, category, district);
   const minRate = minRateFor(inv, category, district);
-  const title = pageTitle(category, district, minRate);
+  const title = pageTitle(category, district, minRate, count);
   const description = pageDescription(category, district, count, minRate);
   const path = cityPath(category, district);
 

@@ -8,7 +8,9 @@ const PAGE_SIZE = 24;
 import SeoLinks from "./SeoLinks";
 import JsonLd from "@/components/JsonLd";
 import { Breadcrumbs, EmptyState, Faq } from "./Blocks";
-import { categoriesInSection, DISTRICTS, type Section } from "@/lib/catalog";
+import { categoriesInSection, DISTRICTS, SECTIONS, type Section } from "@/lib/catalog";
+import { rentSteps, sectionGlanceFacts } from "@/lib/content";
+import Glance from "./Glance";
 import { countFor, formatRs, getInventory, minRateFor, sectionCount } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { getApprovedItemTypes } from "@/lib/item-types";
@@ -35,6 +37,8 @@ export default async function SectionPage({ section }: { section: Section }) {
     .filter((n): n is number => !!n)
     .sort((a, b) => a - b)[0];
   const postHref = `/dashboard/items/new?section=${section.slug}`;
+  // Empty sections still point somewhere useful: other sections that have ads.
+  const related = SECTIONS.filter((s) => s.slug !== section.slug && sectionCount(inventory, s.slug) > 0);
   const examples = types.slice(0, 4).map((t, i) => `${t.noun} in ${["Colombo", "Kandy", "Galle", "Gampaha"][i]}`);
 
   const trail = [
@@ -44,13 +48,13 @@ export default async function SectionPage({ section }: { section: Section }) {
   const faqs = [
     {
       q: `How do I rent ${section.noun.toLowerCase()} on renta.lk?`,
-      a: `Pick what you need, open an ad, and call or WhatsApp the owner directly to check dates, price and delivery. There’s no account to create and no booking fee.`,
+      a: "Open an ad and call or WhatsApp the owner to check dates, price and delivery. No account or booking fee needed.",
     },
     {
       q: `How much does it cost?`,
       a: fromRate
-        ? `Prices start from around ${formatRs(fromRate)} a day. Each owner sets their own price, and many offer cheaper weekend or event rates.`
-        : `Each owner sets their own daily or per-event price. Many offer cheaper weekend, event or longer-term rates — ask when you call.`,
+        ? `From ${formatRs(fromRate)} a day. Each owner sets the price — ask about weekend and event rates.`
+        : "Each owner sets the price. Many give cheaper weekend, event or long-term rates — ask when you call.",
     },
   ];
 
@@ -107,6 +111,19 @@ export default async function SectionPage({ section }: { section: Section }) {
             }
           />
         )}
+        {items.length === 0 && related.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-[17px] font-semibold">Ads you can rent now</h2>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {related.map((s) => (
+                <Link key={s.slug} href={`/${s.slug}`} className="chip">
+                  <Icon name={s.icon} size={16} /> {s.name}
+                  <span className="text-ink-2">{sectionCount(inventory, s.slug)}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {cities.length > 0 && (
@@ -147,9 +164,12 @@ export default async function SectionPage({ section }: { section: Section }) {
         </section>
       )}
 
-      <section className="wrap mt-14 grid gap-6 lg:grid-cols-[1fr_1.3fr]">
-        <h2 className="title-2">Questions</h2>
-        <Faq items={faqs} />
+      <section className="wrap mt-14 grid gap-10 lg:grid-cols-[1fr_1.2fr]">
+        <Glance facts={sectionGlanceFacts(section, total, fromRate ?? null, cities.length)} steps={rentSteps(null)} />
+        <div className="flex flex-col gap-4">
+          <h2 className="title-2">Questions</h2>
+          <Faq items={faqs} />
+        </div>
       </section>
 
       <SeoLinks inventory={inventory} section={section.slug} extra={approved} />

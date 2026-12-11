@@ -21,9 +21,9 @@ import { ogImage } from "@/lib/og";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Rent Anything in Sri Lanka — Cars, Vans, Tents, BBQ & More | renta.lk",
-  description:
-    "Sri Lanka’s rental marketplace. Rent cars, vans, wedding cars, tents, BBQ machines, JBL speakers, projectors, tools and more from local owners in every district. No booking fees.",
+  // Google result: short title + fact line (see lib/serp.ts for the rules).
+  title: "Rent Cars, Vans, Tents, BBQ & More in Sri Lanka",
+  description: "Cars · Vans · Wedding cars · Tents · BBQ machines · Speakers · Cameras. Local owners across Sri Lanka. Call or WhatsApp — no booking fee.",
   alternates: { canonical: "/" },
   openGraph: {
     images: ogImage("/og/c/home.jpg", "Rent anything in Sri Lanka on renta.lk"),
@@ -48,9 +48,9 @@ export default async function HubPage() {
       <section className="wrap pt-4 sm:pt-10 lg:pt-12">
         <FreeBanner />
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
-          <h1 className="display">
-            <span className="sr-only">Rent anything in Sri Lanka — vehicles, camping gear, BBQ machines, speakers, cameras and more</span>
-            <span aria-hidden="true" className="block">
+          <h1 className="sr-only">Rent anything in Sri Lanka — vehicles, camping gear, BBQ machines, speakers, cameras and more</h1>
+          <p aria-hidden="true" className="display">
+            <span className="block">
               <span className="whitespace-nowrap">
                 Rent <RotatingWord words={ROTATING} className="text-accent" />
               </span>
@@ -59,7 +59,7 @@ export default async function HubPage() {
                 <FlagLK className="text-[0.8em]" />
               </span>
             </span>
-          </h1>
+          </p>
           {/* <p className="lede max-w-md">From local owners. Call or WhatsApp them directly — no booking fees.</p> */}
         </div>
 

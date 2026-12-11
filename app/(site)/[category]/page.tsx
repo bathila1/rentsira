@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   const count = countFor(inv, category);
   const minRate = minRateFor(inv, category);
-  const title = pageTitle(category, null, minRate);
+  const title = pageTitle(category, null, minRate, count);
   const description = pageDescription(category, null, count, minRate);
 
   return {

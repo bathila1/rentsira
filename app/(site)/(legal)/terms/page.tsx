@@ -5,7 +5,7 @@ import LegalShell, { ContactBlock, operatorName } from "@/components/site/LegalS
 export const metadata: Metadata = {
   title: "Terms & Conditions — renta.lk",
   description:
-    "The terms for using renta.lk, Sri Lanka’s rental marketplace, as a renter, an owner or an advertiser — including paid bumps and featured listings paid through PayHere.",
+    "Rules for renters, owners and advertisers on renta.lk · Ads and content · Paid bumps and featured ads · Payments via PayHere.",
   alternates: { canonical: "/terms" },
 };
 

@@ -10,6 +10,7 @@ import { getBusiness, businessPath } from "@/lib/business";
 import { findListings, toWhatsAppNumber, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { absoluteUrl, itemListJsonLd } from "@/utils/seo";
+import { businessDescription, businessTitle } from "@/lib/serp";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -42,9 +43,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!data) return { title: "Page not found — renta.lk", robots: { index: false } };
   const { b, ads } = data;
   const place = b.district ?? "Sri Lanka";
-  const title = `${b.name} — ${whatTheyRent(ads)} for Rent in ${place} | renta.lk`;
-  const description = (b.tagline || b.about || `${b.name} rents ${whatTheyRent(ads).toLowerCase()} in ${place}.`).slice(0, 150) +
-    ` ${ads.length} ad${ads.length === 1 ? "" : "s"} on renta.lk — call or WhatsApp directly, no booking fee.`;
+  const what = whatTheyRent(ads);
+  const title = businessTitle({ name: b.name, what, place });
+  const description = businessDescription({ count: ads.length, place, what, tagline: b.tagline || b.about || null });
   const image = b.cover || b.logo;
   return {
     title,

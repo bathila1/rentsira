@@ -33,11 +33,10 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Rent Anything in Sri Lanka — Cars, Vans, Tents, BBQ & More | renta.lk",
+    default: "Rent Cars, Vans, Tents, BBQ & More in Sri Lanka",
     template: "%s",
   },
-  description:
-    "Rent cars, vans, wedding cars, tents, BBQ machines, speakers, cameras, tools and more anywhere in Sri Lanka. Compare daily rates from local owners and contact them directly — no booking fee.",
+  description: "Cars · Vans · Wedding cars · Tents · BBQ machines · Speakers · Cameras. Local owners across Sri Lanka. Call or WhatsApp — no booking fee.",
   applicationName: "renta.lk",
   // Home Screen app (iPhone): full screen, own icon, and push notifications.
   appleWebApp: { capable: true, title: "renta.lk", statusBarStyle: "default" },

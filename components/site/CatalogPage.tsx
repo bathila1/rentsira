@@ -20,7 +20,8 @@ import {
   getInventory,
   minRateFor,
 } from "@/lib/listings";
-import { buildFaqs, pageIntro } from "@/lib/content";
+import { buildFaqs, glanceFacts, rentSteps } from "@/lib/content";
+import Glance from "./Glance";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "@/utils/seo";
 
 /** One template for /[category] and /[category]/[district]. */
@@ -165,22 +166,10 @@ export default async function CatalogPage({
 
       {/* ─── Copy + FAQ: what the page ranks on ─── */}
       <section className="wrap mt-16 grid gap-10 lg:grid-cols-[1fr_1.2fr]">
-        <div className="flex flex-col gap-4">
-          <p className="text-[16px] leading-relaxed text-ink-2">{pageIntro(category, district)}</p>
-          <h2 className="title-2">
-            {wedding ? "Wedding car hire, made simple" : `Renting a ${category.noun.toLowerCase()} in ${place}`}
-          </h2>
-          <p className="text-[16px] leading-relaxed text-ink-2">
-            {isItem
-              ? `Ads on renta.lk come from people and small businesses in ${place}, not one big shop, so you’ll find ${category.plural.toLowerCase()} at every budget. Each ad shows the price, the area and whether the owner delivers, so you can compare before you call.`
-              : `Listings on renta.lk come from local owners rather than one fleet, so you’ll find a mix of budget, family and premium ${category.plural.toLowerCase()}. Each one shows the daily rate, seats, fuel and whether a driver is included, so you can compare before you call.`}
-          </p>
-          <p className="text-[16px] leading-relaxed text-ink-2">
-            When you find the right one, contact the owner directly by phone or
-            WhatsApp. There’s no booking fee and no commission — you agree the
-            price, dates and deposit with them.
-          </p>
-        </div>
+        <Glance
+          facts={glanceFacts(category, district, total, minRate, districtsWithListings(inventory, category).length)}
+          steps={rentSteps(category)}
+        />
         <Faq items={faqs} />
       </section>
 
