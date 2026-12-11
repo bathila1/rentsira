@@ -1,3 +1,4 @@
+import { mainPrice } from "@/lib/serp";
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "./Icon";
@@ -69,8 +70,10 @@ export default async function LatestListings() {
 }
 
 function LatestCard({ listing: l, label }: { listing: Listing; label: string | null }) {
-  const price = l.dailyRate ?? l.eventRate ?? null;
-  const unit = l.dailyRate ? "day" : l.eventRate ? "event" : null;
+  // Daily, else per event / week / month (many event items have no daily rate).
+  const main = mainPrice({ ...l, wedding: false });
+  const price = main?.amount ?? null;
+  const unit = main?.unit ?? null;
   return (
     <div className="relative">
       <Link

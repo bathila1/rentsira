@@ -1,3 +1,4 @@
+import { mainPrice, priceText, type PriceUnit } from "@/lib/serp";
 import { settingsData } from "@/settings";
 
 /**
@@ -168,28 +169,45 @@ export function vehicleJsonLd(vehicle: {
 }
 
 /** v2 listing pages: same Product + Offer shape, at the listing's own URL. */
+// schema.org units: UN/CEFACT codes where they exist (DAY, WEE, MON), plain text otherwise.
+const PRICE_UNIT: Record<PriceUnit, Record<string, string>> = {
+  day: { unitCode: "DAY" },
+  week: { unitCode: "WEE" },
+  month: { unitCode: "MON" },
+  event: { unitText: "event" },
+  package: { unitText: "package" },
+};
+
 export function listingJsonLd(l: {
   url: string;
   title: string;
   make: string;
   districtName: string;
   dailyRate: number | null;
+  eventRate?: number | null;
+  weeklyRate: number | null;
+  monthlyRate: number | null;
   description: string;
   images: string[];
   fuel: string | null;
   seats: number | null;
   category: { noun: string; slug?: string };
-}, rating?: { count: number; average: number; reviews: { reviewer_name: string; rating: number; comment: string | null; created_at: string }[] }): JsonLd {
+}, rating?: { count: number; average: number; reviews: { reviewer_name: string; rating: number; comment: string | null; created_at: string }[] }): JsonLd | null {
   const url = absoluteUrl(l.url);
-  // Wedding cars are priced per package, not per day.
-  const unit = l.category.slug === "wedding-car-rent" ? { unitText: "package" } : { unitCode: "DAY" };
+  // The ad's main price (daily, else per event / week / month). Wedding "daily" = package.
+  const price = mainPrice({ ...l, wedding: l.category.slug === "wedding-car-rent" });
+  const hasRating = !!rating && rating.count > 0;
+  // Google rejects a Product with no price and no rating ("Either 'offers',
+  // 'review' or 'aggregateRating' should be specified"), so skip it then.
+  if (!price && !hasRating) return null;
+  const unit = price ? PRICE_UNIT[price.unit] : {};
   return {
     "@context": "https://schema.org",
     "@type": "Product",
     name: `${l.title} for Rent in ${l.districtName}`,
     description:
       l.description ||
-      `Rent a ${l.title} in ${l.districtName}, Sri Lanka${l.dailyRate ? ` from Rs. ${l.dailyRate.toLocaleString()} per day` : ""}.`,
+      `Rent a ${l.title} in ${l.districtName}, Sri Lanka${price ? ` from ${priceText(price.amount, price.unit)}` : ""}.`,
     image: l.images.length ? l.images : undefined,
     brand: l.make ? { "@type": "Brand", name: l.make } : undefined,
     category: `${l.category.noun} rental`,
@@ -198,23 +216,23 @@ export function listingJsonLd(l: {
       l.fuel && { "@type": "PropertyValue", name: "Fuel type", value: l.fuel },
       l.seats && { "@type": "PropertyValue", name: "Seats", value: String(l.seats) },
     ].filter(Boolean),
-    offers: l.dailyRate
+    offers: price
       ? {
           "@type": "Offer",
-          price: l.dailyRate,
+          price: price.amount,
           priceCurrency: "LKR",
           availability: "https://schema.org/InStock",
           url,
           priceSpecification: {
             "@type": "UnitPriceSpecification",
-            price: l.dailyRate,
+            price: price.amount,
             priceCurrency: "LKR",
             ...unit,
           },
         }
       : undefined,
     // Star ratings in Google: only once the ad has at least one review.
-    ...(rating && rating.count > 0
+    ...(rating && hasRating
       ? {
           aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average, reviewCount: rating.count, bestRating: 5, worstRating: 1 },
           review: rating.reviews.slice(0, 5).map((r) => ({

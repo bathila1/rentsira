@@ -21,7 +21,7 @@ import {
 } from "@/lib/listings";
 import { absoluteUrl, breadcrumbJsonLd, listingJsonLd } from "@/utils/seo";
 import { ogImage } from "@/lib/og";
-import { adDescription, adTitle } from "@/lib/serp";
+import { adDescription, adTitle, mainPrice } from "@/lib/serp";
 import { settingsData } from "@/settings";
 import { WEDDING } from "@/components/site/wedding/font";
 import { RingsMark } from "@/components/site/wedding/Art";
@@ -64,11 +64,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   // Google result: short title + fact line (price and place first). See lib/serp.ts.
   const wedding = l.category.slug === "wedding-car-rent";
-  const title = adTitle({ title: l.title, district: l.districtName, price: l.dailyRate, wedding });
+  const main = mainPrice({ ...l, wedding });
+  const title = adTitle({ title: l.title, district: l.districtName, price: main?.amount ?? null, unit: main?.unit, wedding });
   const description = adDescription({
     kind: l.kind,
     wedding,
-    price: l.dailyRate,
+    price: main?.amount ?? null,
+    unit: main?.unit,
     town: l.town,
     district: l.districtName,
     driver: l.kind === "vehicle" ? driverLabel(l.driverMode, wedding) : null,
@@ -100,6 +102,8 @@ export default async function ListingRoute({ params }: Params) {
   const isItem = l.kind === "item";
   // Wedding cars keep the gold "Wedding Collection" look from their landing page.
   const wedding = l.category.slug === "wedding-car-rent";
+  // Bottom bar shows the main price (daily, else per event / week / month).
+  const barPrice = mainPrice({ ...l, wedding });
   const find = isItem ? findItems : findListings;
   const [owner, similar, business, reviews] = await Promise.all([
     getOwnerContact(l),
@@ -335,8 +339,8 @@ export default async function ListingRoute({ params }: Params) {
       <div className="glass fixed inset-x-0 bottom-0 z-40 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="flex items-center gap-3 px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[17px] font-bold tracking-[-0.02em] tabular-nums">{formatRs(l.dailyRate)}</span>
-            <span className="text-[12px] text-ink-2">{l.dailyRate ? (wedding ? "wedding package" : "per day") : l.title}</span>
+            <span className="text-[17px] font-bold tracking-[-0.02em] tabular-nums">{formatRs(barPrice?.amount)}</span>
+            <span className="text-[12px] text-ink-2">{barPrice ? (barPrice.unit === "package" ? "wedding package" : `per ${barPrice.unit}`) : l.title}</span>
           </div>
           {owner.phone ? (
             <>

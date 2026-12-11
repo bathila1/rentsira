@@ -1,3 +1,4 @@
+import { mainPrice } from "@/lib/serp";
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "./Icon";
@@ -21,8 +22,10 @@ export default function ListingCard({
       : [l.districtName, l.seats ? `${l.seats} seats` : null, driverLabel(l.driverMode)].filter(Boolean);
   if (typeof l.distanceKm === "number") meta.unshift(l.distanceKm < 1 ? "Under 1 km" : `${Math.round(l.distanceKm)} km away`);
   // Items priced only per event show that price instead of "Ask owner".
-  const price = l.dailyRate ?? l.eventRate ?? null;
-  const unit = l.dailyRate ? "day" : l.eventRate ? "event" : null;
+  // Daily, else per event / week / month (many event items have no daily rate).
+  const main = mainPrice({ ...l, wedding: false });
+  const price = main?.amount ?? null;
+  const unit = main?.unit ?? null;
 
   return (
     // One white card per ad (photo + details + buttons) so the Call/WhatsApp

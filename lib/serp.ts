@@ -17,6 +17,30 @@ const EMPTY_CTA = "No ads yet — post yours free on renta.lk.";
 
 export const rs = (n: number) => `Rs ${n.toLocaleString("en-LK")}`;
 
+export type PriceUnit = "day" | "event" | "week" | "month" | "package";
+
+/**
+ * The ad's headline price, in the same order as the ad page's price tabs:
+ * daily, weekly, monthly, then per event. Wedding cars' "daily" rate is
+ * really a package. Many event items have no daily price, so never assume it.
+ */
+export function mainPrice(r: {
+  dailyRate: number | null;
+  eventRate?: number | null;
+  weeklyRate: number | null;
+  monthlyRate: number | null;
+  wedding: boolean;
+}): { amount: number; unit: PriceUnit } | null {
+  if (r.dailyRate) return { amount: r.dailyRate, unit: r.wedding ? "package" : "day" };
+  if (r.weeklyRate) return { amount: r.weeklyRate, unit: "week" };
+  if (r.monthlyRate) return { amount: r.monthlyRate, unit: "month" };
+  if (r.eventRate) return { amount: r.eventRate, unit: "event" };
+  return null;
+}
+
+/** "Rs 70,000/event", "Rs 25,000 per package". */
+export const priceText = (amount: number, unit: PriceUnit) => (unit === "package" ? `${rs(amount)} per package` : `${rs(amount)}/${unit}`);
+
 /** "Cars" → "cars"; names with other capitals ("BBQ machines", "Cotton Candy Machines") stay as they are. */
 export const lowerFirst = (s: string) => (/^[A-Z][^A-Z]*$/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
@@ -57,7 +81,7 @@ function firstFit(candidates: string[], max = TITLE_MAX): string {
 const place = (town: string | null | undefined, district: string) =>
   town && town.trim() && town.trim().toLowerCase() !== district.toLowerCase() ? `${town.trim()}, ${district}` : district;
 
-export function adTitle(a: { title: string; district: string; price: number | null; wedding: boolean }): string {
+export function adTitle(a: { title: string; district: string; price: number | null; unit?: PriceUnit; wedding: boolean }): string {
   const title = a.title.replace(/\s+/g, " ").trim();
   const d = a.district;
   const fitTitle = (room: number) => clip(title, room);
@@ -73,7 +97,7 @@ export function adTitle(a: { title: string; district: string; price: number | nu
     ]);
   }
   return firstFit([
-    ...(a.price ? [`${title} for Rent in ${d}${SEP}${rs(a.price)}/day`] : []),
+    ...(a.price ? [`${title} for Rent in ${d}${SEP}${priceText(a.price, a.unit ?? "day")}`] : []),
     `${title} for Rent in ${d}`,
     `${title}${SEP}${d}`,
     `${fitTitle(TITLE_MAX - SEP.length - d.length)}${SEP}${d}`,
@@ -84,6 +108,7 @@ export function adDescription(a: {
   kind: "vehicle" | "item";
   wedding: boolean;
   price: number | null;
+  unit?: PriceUnit;
   town?: string | null;
   district: string;
   driver?: string | null;
@@ -92,7 +117,7 @@ export function adDescription(a: {
   noun?: string;
   delivery?: boolean;
 }): string {
-  const price = a.price ? (a.wedding ? `${rs(a.price)} per package` : `${rs(a.price)}/day`) : null;
+  const price = a.price ? priceText(a.price, a.unit ?? (a.wedding ? "package" : "day")) : null;
   const where = place(a.town, a.district);
   const facts =
     a.kind === "item"
