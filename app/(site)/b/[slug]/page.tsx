@@ -52,6 +52,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     alternates: { canonical: businessPath(b.slug) },
     openGraph: { title: b.name, description, url: businessPath(b.slug), type: "profile", ...(image ? { images: [{ url: image, alt: b.name }] } : {}) },
+    // No ads yet: kept out of Google until the first one (empty pages read as thin).
+    robots: ads.length > 0 ? undefined : { index: false, follow: true },
   };
 }
 

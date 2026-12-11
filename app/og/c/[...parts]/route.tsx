@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { rentLabel } from "@/lib/serp";
 import { getDistrict, getSection, SECTIONS } from "@/lib/catalog";
 import { findCategory } from "@/lib/item-types";
 import { countFor, formatRs, getInventory, minRateFor } from "@/lib/listings";
@@ -33,7 +34,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ parts: 
 
   const section = getSection(slug);
   if (section && !districtSlug) {
-    return pageCard({ title: `${section.name} for rent`, subtitle: section.tagline, photo: await photoDataUri(sectionImage(section.slug), SQUARE), tint: section.tint, label: section.name });
+    return pageCard({ title: rentLabel(section.name), subtitle: section.tagline, photo: await photoDataUri(sectionImage(section.slug), SQUARE), tint: section.tint, label: section.name });
   }
 
   const category = await findCategory(slug);

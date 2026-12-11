@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rentLabel } from "@/lib/serp";
 import Icon from "./Icon";
 import ListingCard from "./ListingCard";
 import SmartSearch from "./SmartSearch";
@@ -65,7 +66,7 @@ export default async function SectionPage({ section }: { section: Section }) {
           <Breadcrumbs trail={trail} />
         </div>
         <h1 className="title-1 sm:mt-4">
-          {section.noun} for rent <span className="text-ink-2">in Sri Lanka</span>
+          {rentLabel(section.noun)} <span className="text-ink-2">in Sri Lanka</span>
         </h1>
         <p className="mt-1 text-[14px] text-ink-2">
           {total > 0 ? `${total} listed${fromRate ? ` · from ${formatRs(fromRate)}/day` : ""}` : section.examples}
@@ -89,7 +90,7 @@ export default async function SectionPage({ section }: { section: Section }) {
         </nav>
       </section>
 
-      <section className="wrap mt-5" aria-label={`Latest ${section.noun.toLowerCase()} for rent`}>
+      <section className="wrap mt-5" aria-label={`Latest ${rentLabel(section.noun.toLowerCase())}`}>
         {items.length > 0 ? (
           <div className="grid grid-cols-1 gap-x-5 gap-y-9 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((l, i) => (

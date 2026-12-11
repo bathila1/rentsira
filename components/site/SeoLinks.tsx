@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rentLabel } from "@/lib/serp";
 import {
   ALL_VEHICLES,
   CATEGORIES,
@@ -54,11 +55,11 @@ export default function SeoLinks({
   return (
     <section aria-labelledby="seo-links" className="wrap mt-16 border-t border-line pt-10">
       <h2 id="seo-links" className="text-[20px] font-bold tracking-[-0.02em]">
-        {section ? `${getSection(section)?.name} for rent across Sri Lanka` : "Rent anything, anywhere in Sri Lanka"}
+        {section ? rentLabel(getSection(section)?.name ?? "", " across Sri Lanka") : "Rent anything, anywhere in Sri Lanka"}
       </h2>
       <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-ink-2">
         {section
-          ? `Find ${place} for rent in Colombo, Kandy, Galle, Gampaha, Kurunegala and every district of Sri Lanka. Compare daily rates from local owners and contact them directly — no booking fee.`
+          ? `Find ${rentLabel(place ?? "")} in Colombo, Kandy, Galle, Gampaha, Kurunegala and every district of Sri Lanka. Compare daily rates from local owners and contact them directly — no booking fee.`
           : "renta.lk is Sri Lanka’s rental marketplace: rent a car, van or wedding car, a tent or sleeping bag for camping, a BBQ machine, JBL speaker or projector for a party, tools and generators for a job — from local owners in every district, with no booking fees."}
       </p>
 
@@ -68,7 +69,7 @@ export default function SeoLinks({
           return (
             <div key={s.slug} className="flex flex-col gap-2">
               <Link href={`/${s.slug}`} className="text-[14px] font-semibold text-ink hover:text-accent-ink">
-                {s.name} for rent
+                {rentLabel(s.name)}
               </Link>
               <ul className="flex flex-col gap-1.5">
                 {list.map((c) => (

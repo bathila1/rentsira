@@ -39,12 +39,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     const types = ALL_CATEGORIES.filter((c) => c.section === section.slug);
     const minRate = types.map((t) => minRateFor(inv, t)).filter((n): n is number => !!n).sort((a, b) => a - b)[0] ?? null;
     const title = sectionTitle(section, minRate);
-    const description = sectionDescription(section, sectionCount(inv, section.slug));
+    const live = sectionCount(inv, section.slug);
+    const description = sectionDescription(section, live);
     return {
       title,
       description,
       alternates: { canonical: `/${section.slug}` },
       openGraph: { title, description, url: `/${section.slug}`, images: ogImage(`/og/c/${section.slug}`, title) },
+      // Empty pages read as thin content to Google ("Crawled – currently not
+      // indexed"); they come back on their own once the first ad is posted.
+      robots: live > 0 ? undefined : { index: false, follow: true },
     };
   }
 
@@ -61,9 +65,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     alternates: { canonical: `/${category.slug}` },
     openGraph: { title, description, url: `/${category.slug}`, images: ogImage(`/og/c/${category.slug}`, title) },
-    // Item portals carry real copy and FAQs, so they're indexable from day
-    // one; empty vehicle portals keep the old thin-content rule.
-    robots: count > 0 || category.kind === "item" ? undefined : { index: false, follow: true },
+    // Only pages with ads are offered to Google (empty ones read as thin).
+    robots: count > 0 ? undefined : { index: false, follow: true },
   };
 }
 

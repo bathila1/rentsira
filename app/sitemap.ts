@@ -1,18 +1,19 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/utils/seo";
 import { ALL_CATEGORIES, DISTRICTS, MIN_LISTINGS_TO_INDEX, SECTIONS, cityPath } from "@/lib/catalog";
-import { countFor, findListings, getInventory, type Listing } from "@/lib/listings";
+import { countFor, findListings, getInventory, sectionCount, type Listing } from "@/lib/listings";
 import { findItems } from "@/lib/items";
 import { getApprovedItemTypes } from "@/lib/item-types";
-import { listBusinesses } from "@/lib/business";
+import { getBusiness, listBusinesses } from "@/lib/business";
 
 // Regenerate at most once an hour rather than on every crawler hit.
 export const revalidate = 3600;
 
 /**
- * Only pages that are indexable go in: the hub, section pages, item portals
- * (they carry real copy from day one), vehicle portals and category × city
- * pages with listings, and every listing. Alias spellings (/carforrent …) are
+ * Only pages that are indexable go in: the hub, and every section, category,
+ * category × city and business page that has at least one ad, plus every ad.
+ * Empty pages are noindex (Google reads them as thin) and join the sitemap on
+ * their own once their first ad is posted. Alias spellings (/carforrent …) are
  * redirects and never appear here.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -30,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/refund-policy"), lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 
-  const sections: MetadataRoute.Sitemap = SECTIONS.map((s) => ({
+  const sections: MetadataRoute.Sitemap = SECTIONS.filter((s) => sectionCount(inv, s.slug) > 0).map((s) => ({
     url: absoluteUrl(`/${s.slug}`),
     lastModified: now,
     changeFrequency: "daily",
@@ -38,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const portals: MetadataRoute.Sitemap = categories
-    .filter((c) => c.kind === "item" || countFor(inv, c) > 0)
+    .filter((c) => countFor(inv, c) > 0)
     .map((c) => ({
       url: absoluteUrl(`/${c.slug}`),
       lastModified: now,
@@ -75,7 +76,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  const businesses: MetadataRoute.Sitemap = (await listBusinesses()).map((b) => ({
+  // Same test as the business page's robots rule: its own ads or ones attached to it.
+  const hasAds = async (slug: string) => {
+    const b = await getBusiness(slug);
+    if (!b) return false;
+    const [vehicles, items] = await Promise.all([
+      findListings({ business: { id: b.id, ownerId: b.ownerId }, limit: 1 }),
+      b.ownerId ? findItems({ ownerId: b.ownerId, limit: 1 }) : Promise.resolve({ items: [] }),
+    ]);
+    return vehicles.items.length + items.items.length > 0;
+  };
+  const all = await listBusinesses();
+  const live = await Promise.all(all.map((b) => hasAds(b.slug)));
+  const businesses: MetadataRoute.Sitemap = all.filter((_, i) => live[i]).map((b) => ({
     url: absoluteUrl(`/b/${b.slug}`),
     lastModified: new Date(b.updated),
     changeFrequency: "weekly",

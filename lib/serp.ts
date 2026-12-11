@@ -126,8 +126,18 @@ export function adDescription(a: {
   return factLine(facts, OWNER_CTA);
 }
 
+/** "Car for Rent in Kandy", but "Unique rentals in Kandy" — never "rentals for Rent". */
+export function forRent(noun: string, place: string): string {
+  return /rental/i.test(noun) ? `${noun} in ${place}` : `${noun} for Rent in ${place}`;
+}
+
+/** "Camping Gear for rent" / "Unique Rentals" — for labels, breadcrumbs and cards. */
+export function rentLabel(name: string, tail = ""): string {
+  return /rental/i.test(name) ? `${name}${tail}` : `${name} for rent${tail}`;
+}
+
 export function categoryTitle(c: { noun: string; place: string; minRate: number | null; wedding: boolean; count?: number }): string {
-  const base = `${c.noun} for Rent in ${c.place}`;
+  const base = forRent(c.noun, c.place);
   // No prices yet? Show how many ads instead (also keeps it different from a single ad's title).
   const extra = c.minRate
     ? `${SEP}from ${rs(c.minRate)}${c.wedding ? "" : "/day"}`
@@ -153,7 +163,7 @@ export function categoryDescription(c: {
 }
 
 export function hubTitle(s: { noun: string; minRate: number | null }): string {
-  const base = `${s.noun} for Rent in Sri Lanka`;
+  const base = forRent(s.noun, "Sri Lanka");
   return firstFit([s.minRate ? `${base}${SEP}from ${rs(s.minRate)}/day` : base, base]);
 }
 
@@ -166,7 +176,7 @@ export function hubDescription(s: { examples: string; count: number }): string {
 export function businessTitle(b: { name: string; what: string; place: string }): string {
   const name = b.name.replace(/\s+/g, " ").trim();
   return firstFit([
-    `${name}${SEP}${b.what} for Rent in ${b.place}`,
+    `${name}${SEP}${forRent(b.what, b.place)}`,
     `${name}${SEP}${b.place}`,
     `${clip(name, TITLE_MAX - SEP.length - b.place.length)}${SEP}${b.place}`,
   ]);

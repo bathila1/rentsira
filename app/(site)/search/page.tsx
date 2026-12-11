@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { rentLabel } from "@/lib/serp";
 import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import ListingCard from "@/components/site/ListingCard";
@@ -121,7 +122,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   return (
     <div className="wrap pt-5 sm:pt-10">
       <h1 className="title-1">
-        {category ? `${category.plural} for rent` : section ? `${section.name} for rent` : "Search"}
+        {category ? `${category.plural} for rent` : section ? rentLabel(section.name) : "Search"}
         {district ? ` in ${district.name}` : ""}
         {near ? " near you" : ""}
       </h1>

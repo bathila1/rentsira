@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { rentLabel } from "@/lib/serp";
 import Link from "next/link";
 import Icon from "@/components/site/Icon";
 import SmartSearch from "@/components/site/SmartSearch";
@@ -120,7 +121,7 @@ export default async function HubPage() {
             itemListElement: SECTIONS.map((s, i) => ({
               "@type": "ListItem",
               position: i + 1,
-              name: `${s.name} for rent`,
+              name: rentLabel(s.name),
               url: absoluteUrl(`/${s.slug}`),
             })),
           },
